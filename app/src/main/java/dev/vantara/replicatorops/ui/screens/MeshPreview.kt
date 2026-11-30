@@ -46,9 +46,13 @@ import dev.vantara.replicatorops.ui.lcars.LocalLcars
  * loaded it shows a flashing LCARS status ("Awaiting pattern").
  */
 @Composable
-fun MeshPreview(plate: Plate?, status: String?, busyStatus: Boolean, modifier: Modifier = Modifier) {
+fun MeshPreview(
+    plate: Plate?, status: String?, busyStatus: Boolean, modifier: Modifier = Modifier,
+    /** Filament (tool) → colour to show it in; missing = gold. */
+    colours: Map<Int, Long> = emptyMap(),
+) {
     val s = LocalLcars.current
-    val renderer = remember(plate) { plate?.let { MeshRenderer(it.triangles) } }
+    val renderer = remember(plate, colours) { plate?.let { MeshRenderer(it.triangles, MeshRenderer.tintFor(it) { t -> colours[t] }) } }
     // A new plate starts framed.
     var turn by remember(plate) { mutableFloatStateOf(-0.6f) }
     var tilt by remember(plate) { mutableFloatStateOf(0.95f) }

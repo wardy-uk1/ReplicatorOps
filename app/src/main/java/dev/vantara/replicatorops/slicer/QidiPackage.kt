@@ -77,6 +77,8 @@ object QidiPackage {
         val t = type.uppercase(Locale.ROOT).replace(' ', '-')
         val n = when {
             t.startsWith("PLA-CF") -> 5
+            t.startsWith("PLA") && "SILK" in t -> 4
+            t.startsWith("PLA") && "MATTE" in t -> 2
             t.startsWith("PLA") -> 7
             t.startsWith("PETG-CF") -> 42
             t.startsWith("PETG-GF") -> 43

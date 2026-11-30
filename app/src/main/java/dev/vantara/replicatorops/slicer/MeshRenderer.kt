@@ -17,7 +17,11 @@ import kotlin.math.sqrt
  * preview works on every phone (no WebGL needed). Orthographic camera orbiting the
  * model: [turn] around the vertical axis, [tilt] from straight down (0) to side-on (π/2).
  */
-class MeshRenderer(private val tris: FloatArray) {
+class MeshRenderer(
+    private val tris: FloatArray,
+    /** Colour (ARGB) of each triangle, e.g. its filament's; null = one colour for everything. */
+    private val tint: IntArray? = null,
+) {
     private val count = tris.size / 9
     private val minX: Float; private val maxX: Float
     private val minY: Float; private val maxY: Float
@@ -98,7 +102,7 @@ class MeshRenderer(private val tris: FloatArray) {
             keys[t] = (bits.toLong() shl 32) or t.toLong()
         }
         keys.sort()
-        val r = Color.red(base); val g = Color.green(base); val bl = Color.blue(base)
+        var r = Color.red(base); var g = Color.green(base); var bl = Color.blue(base)
         var vi = 0; var ci = 0
         for (k in count - 1 downTo 0) {
             val t = (keys[k] and 0xFFFFFFFFL).toInt()
@@ -108,6 +112,7 @@ class MeshRenderer(private val tris: FloatArray) {
                 verts[vi++] = px(x, y); verts[vi++] = py(x, y, z)
             }
             val sh = shade[t]
+            tint?.getOrNull(t)?.let { tc -> r = Color.red(tc); g = Color.green(tc); bl = Color.blue(tc) }
             val c = Color.rgb((r * sh).toInt().coerceIn(0, 255), (g * sh).toInt().coerceIn(0, 255), (bl * sh).toInt().coerceIn(0, 255))
             colors[ci++] = c; colors[ci++] = c; colors[ci++] = c
         }
@@ -130,6 +135,34 @@ class MeshRenderer(private val tris: FloatArray) {
         for (i in 0 until 4) {
             val (ax, ay) = corners[i]; val (bx, by) = corners[(i + 1) % 4]
             canvas.drawLine(px(ax, ay), py(ax, ay, 0f), px(bx, by), py(bx, by, 0f), edge)
+        }
+    }
+
+    companion object {
+        /** Default model colour when the filament's colour isn't known. */
+        const val GOLD = 0xFFFFCC66.toInt()
+
+        /**
+         * Per-triangle colours for [plate] from each filament's colour ([colourOf] tool → ARGB,
+         * or null for gold). Very dark filaments are lifted a little so they show on black.
+         */
+        fun tintFor(plate: Plate, colourOf: (Int) -> Long?): IntArray {
+            val out = IntArray(plate.triangles.size / 9)
+            var t = 0
+            val cache = HashMap<Int, Int>()
+            for (o in plate.objects) for (p in o.parts) {
+                val c = cache.getOrPut(p.filament) { visible(colourOf(p.filament)?.toInt() ?: GOLD) }
+                repeat(p.triangles.size / 9) { if (t < out.size) out[t++] = c }
+            }
+            return out
+        }
+
+        private fun visible(c: Int): Int {
+            val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+            val lum = 0.3 * r + 0.59 * g + 0.11 * b
+            if (lum >= 60) return c
+            val lift = 60 - lum.toInt()
+            return Color.rgb((r + lift).coerceAtMost(255), (g + lift).coerceAtMost(255), (b + lift).coerceAtMost(255))
         }
     }
 

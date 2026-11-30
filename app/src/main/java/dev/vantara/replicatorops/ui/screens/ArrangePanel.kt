@@ -1,6 +1,7 @@
 package dev.vantara.replicatorops.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -209,6 +210,8 @@ fun FilamentsPanel(vm: AppViewModel, plate: Plate) {
     val s = LocalLcars.current
     val p by vm.printer.collectAsState()
     val choice by vm.slotChoice.collectAsState()
+    val custom by vm.customFilament.collectAsState()
+    var editing by remember { mutableStateOf<Int?>(null) }
     val box = p.box
     LaunchedEffect(plate, box?.slots) { vm.suggestSlots(plate) }
     val needs = vm.filamentNeeds(plate)
@@ -216,14 +219,12 @@ fun FilamentsPanel(vm: AppViewModel, plate: Plate) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             FilamentDot(n.tool + 1, filamentColour(plate, n.tool), selected = false) {}
             Spacer(Modifier.width(10.dp))
+            val mine = custom[n.tool]
             Column(Modifier.weight(1f)) {
-                LcarsLabel(n.type ?: "PLA", color = s.text, size = 15.sp)
-                if (box == null) {
-                    LcarsLabel("No QIDI Box connected", color = s.hint, size = 12.sp)
-                } else {
-                    FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        box.slots.forEach { slot ->
-                            val on = choice[n.tool] == slot.index
+                LcarsLabel(mine?.type ?: n.type ?: "PLA", color = s.text, size = 15.sp)
+                FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    box?.slots?.forEach { slot ->
+                            val on = mine == null && choice[n.tool] == slot.index
                             Box(
                                 Modifier.size(34.dp).clip(CircleShape)
                                     .background(slot.color?.let { Color(it) } ?: Color(0xFF222222))
@@ -233,17 +234,41 @@ fun FilamentsPanel(vm: AppViewModel, plate: Plate) {
                             ) {
                                 LcarsLabel(slotName(slot.index), color = if (slot.loaded) Color.Black else s.hint, size = 11.sp, bold = true)
                             }
-                        }
+                    }
+                    // Custom: a colour and type for a spool you'll load later.
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape)
+                            .background(mine?.let { Color(it.color) } ?: Color.Black)
+                            .border(if (mine != null) 3.dp else 1.dp, if (mine != null) Color.White else s.accent, CircleShape)
+                            .clickable { Chirp.tap(); editing = n.tool },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LcarsLabel(if (mine != null) "✎" else "+", color = if (mine != null) contrastOn(mine.color) else s.accent, size = 16.sp, bold = true)
                     }
                 }
+                if (box == null && mine == null) LcarsLabel("No QIDI Box connected · tap + for a custom colour", color = s.hint, size = 12.sp, maxLines = 2)
+                if (mine != null) LcarsLabel("Custom · %s · %s · matched on the printer at print time".format(mine.type, hexOf(mine.color)),
+                    color = s.accent2, size = 11.sp, maxLines = 2)
             }
         }
     }
     LcarsLabel(
-        if (needs.size > 1) "Each filament change cuts, flushes and loads in the Box like QIDI Studio's prints." else
-            "Tap a slot to choose where the filament comes from.",
+        if (needs.size > 1) "Each filament change cuts, flushes and loads in the Box like QIDI Studio's prints. + sets a custom colour." else
+            "Tap a slot to choose where the filament comes from, or + for a custom colour and type.",
         color = s.hint, size = 11.sp, maxLines = 2,
     )
+    editing?.let { tool ->
+        val need = needs.firstOrNull { it.tool == tool }
+        val start = custom[tool]
+        CustomFilamentDialog(
+            initialType = start?.type ?: need?.type ?: "PLA",
+            initialColor = start?.color ?: need?.color ?: 0xFFFFFFFFL,
+            hasCustom = start != null,
+            onUse = { type, colour -> vm.setCustomFilament(tool, type, colour); editing = null },
+            onClear = { vm.clearCustomFilament(tool); editing = null },
+            onDismiss = { editing = null },
+        )
+    }
 }
 
 /** Box slot 0-3 → "1A".."1D", 4-7 → "2A".. */
@@ -331,4 +356,85 @@ private fun FillPanel(vm: AppViewModel, sel: PlacedObject, enabled: Boolean) {
         LcarsLabel("Fill the bed with copies of the selected object, or choose how many you want on the plate and tap Replicate. Spaced like Arrange all; other objects are re-arranged to make room.",
             color = s.hint, size = 11.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
     }
+}
+
+private fun hexOf(c: Long) = "#%06X".format(c and 0xFFFFFF)
+
+private fun contrastOn(c: Long): Color {
+    val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+    return if (0.3 * r + 0.59 * g + 0.11 * b > 140) Color.Black else Color.White
+}
+
+/** Common filament colours for the custom picker. */
+private val SWATCHES = listOf(
+    0xFFFFFFFF, 0xFF000000, 0xFF8E9089, 0xFFD1D3D5, 0xFFC12E1F, 0xFFF55A74, 0xFFFF6A13, 0xFFF4EE2A,
+    0xFFFEC600, 0xFF00AE42, 0xFF164B35, 0xFF0A2989, 0xFF0086D6, 0xFF5E43B7, 0xFF8A5A3C, 0xFFE8C9A3,
+    0xFFC0C0C0, 0xFFD4AF37, 0xFFB87333, 0xFF00FFFF,
+)
+
+private val CUSTOM_TYPES = listOf("PLA", "PLA Silk", "PLA Matte", "PETG", "ABS", "ASA", "TPU", "PLA-CF", "PETG-CF", "PA", "PC")
+
+/** Custom filament: a colour (swatches or #RRGGBB) and type, for a spool that isn't loaded yet. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomFilamentDialog(
+    initialType: String, initialColor: Long, hasCustom: Boolean,
+    onUse: (String, Long) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit,
+) {
+    val s = LocalLcars.current
+    var type by remember { mutableStateOf(initialType) }
+    var colour by remember { mutableStateOf(initialColor or 0xFF000000L) }
+    var hex by remember { mutableStateOf(hexOf(initialColor).removePrefix("#")) }
+    fun parseHex(t: String): Long? = t.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.Black,
+        modifier = Modifier.border(2.dp, s.accent, RoundedCornerShape(24.dp)),
+        title = { LcarsLabel("Custom filament", color = s.accent, size = 20.sp, bold = true) },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                LcarsLabel("For a spool you'll load later. The printer's Match filament screen pairs it with the spool when the print starts.",
+                    color = s.hint, size = 12.sp, maxLines = 3)
+                LcarsLabel("Type", color = s.accent2, size = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CUSTOM_TYPES.forEach { t -> LcarsChip(t, selected = type == t) { type = t } }
+                }
+                LcarsLabel("Colour", color = s.accent2, size = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SWATCHES.forEach { c ->
+                        val on = (c and 0xFFFFFF) == (colour and 0xFFFFFF)
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape).background(Color(c))
+                                .border(if (on) 3.dp else 1.dp, if (on) s.accent else Color(0xFF555555), CircleShape)
+                                .clickable { Chirp.tap(); colour = c; hex = hexOf(c).removePrefix("#") }
+                        )
+                    }
+                }
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = hex,
+                        onValueChange = { t ->
+                            hex = t.filter { it.isLetterOrDigit() }.uppercase().take(6)
+                            parseHex(hex)?.let { colour = it }
+                        },
+                        singleLine = true,
+                        prefix = { LcarsLabel("#", color = s.text, size = 16.sp) },
+                        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = dev.vantara.replicatorops.ui.lcars.LcarsFont, fontSize = 16.sp, color = s.text),
+                        label = { LcarsLabel("Hex colour", color = s.accent2, size = 11.sp) },
+                        isError = parseHex(hex) == null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color(colour)).border(2.dp, Color.White, CircleShape))
+                }
+            }
+        },
+        confirmButton = { LcarsButton("Use", color = s.accent, enabled = parseHex(hex) != null) { onUse(type, colour) } },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (hasCustom) LcarsButton("Use Box", color = s.nav[2]) { onClear() }
+                LcarsButton("Cancel", color = s.frameAlt) { onDismiss() }
+            }
+        },
+    )
 }
