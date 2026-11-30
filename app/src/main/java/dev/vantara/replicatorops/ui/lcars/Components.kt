@@ -243,6 +243,9 @@ fun LcarsButton(
     enabled: Boolean = true,
     height: Dp = 44.dp,
     sound: () -> Unit = Chirp::tap,
+    /** Centre the text (for symbol buttons such as − and +) instead of LCARS's right-aligned label. */
+    centred: Boolean = false,
+    textSize: androidx.compose.ui.unit.TextUnit = 15.sp,
     onClick: () -> Unit,
 ) {
     val s = LocalLcars.current
@@ -254,9 +257,9 @@ fun LcarsButton(
             .background(if (enabled) color else s.dim)
             .clickable(enabled = enabled) { sound(); onClick() }
             .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.CenterEnd,
+        contentAlignment = if (centred) Alignment.Center else Alignment.CenterEnd,
     ) {
-        LcarsLabel(text, color = if (enabled) Color.Black else Color(0xFF777777), size = 15.sp)
+        LcarsLabel(text, color = if (enabled) Color.Black else Color(0xFF777777), size = textSize, bold = centred)
     }
 }
 

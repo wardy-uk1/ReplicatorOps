@@ -215,22 +215,24 @@ fun FilamentsPanel(vm: AppViewModel, plate: Plate) {
     for (n in needs) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             FilamentDot(n.tool + 1, filamentColour(plate, n.tool), selected = false) {}
-            Spacer(Modifier.width(8.dp))
-            LcarsLabel(n.type ?: "PLA", color = s.text, size = 15.sp, modifier = Modifier.width(64.dp))
-            if (box == null) {
-                LcarsLabel("No QIDI Box connected", color = s.hint, size = 12.sp)
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    box.slots.forEach { slot ->
-                        val on = choice[n.tool] == slot.index
-                        Box(
-                            Modifier.size(34.dp).clip(CircleShape)
-                                .background(slot.color?.let { Color(it) } ?: Color(0xFF222222))
-                                .border(if (on) 3.dp else 1.dp, if (on) Color.White else Color(0xFF555555), CircleShape)
-                                .clickable(enabled = slot.loaded) { Chirp.tap(); vm.chooseSlot(n.tool, slot.index) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            LcarsLabel(slotName(slot.index), color = if (slot.loaded) Color.Black else s.hint, size = 11.sp, bold = true)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                LcarsLabel(n.type ?: "PLA", color = s.text, size = 15.sp)
+                if (box == null) {
+                    LcarsLabel("No QIDI Box connected", color = s.hint, size = 12.sp)
+                } else {
+                    FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        box.slots.forEach { slot ->
+                            val on = choice[n.tool] == slot.index
+                            Box(
+                                Modifier.size(34.dp).clip(CircleShape)
+                                    .background(slot.color?.let { Color(it) } ?: Color(0xFF222222))
+                                    .border(if (on) 3.dp else 1.dp, if (on) Color.White else Color(0xFF555555), CircleShape)
+                                    .clickable(enabled = slot.loaded) { Chirp.tap(); vm.chooseSlot(n.tool, slot.index) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                LcarsLabel(slotName(slot.index), color = if (slot.loaded) Color.Black else s.hint, size = 11.sp, bold = true)
+                            }
                         }
                     }
                 }
@@ -321,12 +323,12 @@ private fun FillPanel(vm: AppViewModel, sel: PlacedObject, enabled: Boolean) {
         LcarsLabel("Fill plate", color = s.accent, size = 14.sp, bold = true)
         FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             LcarsButton("Fill the bed", color = s.accent, height = 34.dp, enabled = enabled) { vm.fillPlate(sel.id) }
-            LcarsButton("−", color = s.nav[1], height = 34.dp, enabled = enabled && copies > 1) { copies-- }
-            LcarsLabel("$copies", color = s.text, size = 17.sp, modifier = Modifier.widthIn(min = 28.dp))
-            LcarsButton("+", color = s.nav[1], height = 34.dp, enabled = enabled && copies < Arrange.MAX_COPIES) { copies++ }
-            LcarsButton("Make $copies", color = s.nav[1], height = 34.dp, enabled = enabled) { vm.fillPlate(sel.id, copies) }
+            LcarsButton("−", color = s.nav[1], height = 34.dp, enabled = enabled && copies > 1, centred = true, textSize = 24.sp) { copies-- }
+            LcarsLabel("$copies", color = s.text, size = 20.sp, bold = true, modifier = Modifier.widthIn(min = 32.dp).padding(top = 4.dp))
+            LcarsButton("+", color = s.nav[1], height = 34.dp, enabled = enabled && copies < Arrange.MAX_COPIES, centred = true, textSize = 24.sp) { copies++ }
+            LcarsButton("Replicate ×$copies", color = s.nav[1], height = 34.dp, enabled = enabled) { vm.fillPlate(sel.id, copies) }
         }
-        LcarsLabel("Copies of the selected object, spaced like Arrange all. Other objects are re-arranged to make room.",
+        LcarsLabel("Fill the bed with copies of the selected object, or choose how many you want on the plate and tap Replicate. Spaced like Arrange all; other objects are re-arranged to make room.",
             color = s.hint, size = 11.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
     }
 }

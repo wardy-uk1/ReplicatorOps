@@ -4,6 +4,10 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.9
+- Fill plate: bigger − and + in the middle of their buttons, and "Make" is now "Replicate ×N"
+- Filaments & Box slots: the Box slots now sit under the filament's name, so nothing overlaps on narrower phones
+
 ## 2.2.0-beta.8 · Stardate 202630.11
 - Slicer: new Resize panel for the selected object: type a percentage, drag a slider (10–400%), or type exact width, depth and height in mm
 - Resize keeps the shape by default; unlock it to stretch just one axis (taller, wider or deeper). Reset puts it back, and "Same size for all" copies the size to every object
