@@ -20,7 +20,7 @@ import java.lang.ref.WeakReference
  *    and the Home button always comes back to it (the PaddHome alias in the manifest,
  *    which stays disabled unless PADD mode is on, so phones are never affected).
  *  - The screen stays on while the app is open.
- *  - The app asks Android to pin it (screen pinning) once each time it starts.
+ *  - Once it is the home screen, the app pins itself (screen pinning) once each time it starts.
  *    Hold Back + Overview to unpin.
  */
 object PaddMode {
@@ -54,6 +54,7 @@ object PaddMode {
 
     /** Opens Android's "choose home app" prompt, or the Default apps screen as a fallback. */
     fun chooseHome(activity: Activity) {
+        if (isPinned(activity)) runCatching { activity.stopLockTask() }
         val role = if (Build.VERSION.SDK_INT >= 29) activity.getSystemService(RoleManager::class.java) else null
         val intent = if (role != null && role.isRoleAvailable(RoleManager.ROLE_HOME))
             role.createRequestRoleIntent(RoleManager.ROLE_HOME)
@@ -71,7 +72,8 @@ object PaddMode {
         val on = isOn(activity)
         if (on) {
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (!askedToPin && !isPinned(activity)) {
+            // Only pin once we're the home screen: a pinned app can't open the home-app chooser.
+            if (!askedToPin && !isPinned(activity) && isHomeApp(activity)) {
                 askedToPin = true
                 runCatching { activity.startLockTask() }
             }
