@@ -4,6 +4,12 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.8
+- Slicer: new Resize panel for the selected object: type a percentage, drag a slider (10–400%), or type exact width, depth and height in mm
+- Resize keeps the shape by default; unlock it to stretch just one axis (taller, wider or deeper). Reset puts it back, and "Same size for all" copies the size to every object
+- Slicer: Fill plate: fill the bed with as many copies of the selected object as fit, or pick how many you want (it tells you if they won't all fit)
+- The object's printed size in mm now shows under its name
+
 ## 2.2.0-beta.7 · Stardate 202624.11
 - Fixed: the app closed as soon as you opened the Slicer (the calibration line under it had a bad number format)
 - Fixed: an object with a "%" in its name could close the app when selected on the Arrange panel

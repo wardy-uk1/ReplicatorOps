@@ -40,6 +40,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.vantara.replicatorops.slicer.Geometry
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Slider
+import dev.vantara.replicatorops.slicer.Arrange
+import dev.vantara.replicatorops.slicer.PlacedObject
 import dev.vantara.replicatorops.slicer.Plate
 import dev.vantara.replicatorops.ui.AppViewModel
 import dev.vantara.replicatorops.ui.lcars.Chirp
@@ -145,17 +151,19 @@ fun ArrangePanel(vm: AppViewModel, plate: Plate, enabled: Boolean) {
 
     if (sel != null) {
         Spacer(Modifier.height(6.dp))
-        LcarsLabel(sel.name + " · %.0f° · %d%%".format(sel.rotation, (sel.scale * 100).roundToInt()), color = s.accent, size = 15.sp, bold = true)
+        val (w, d, h) = sel.size
+        LcarsLabel(sel.name + " · %.0f° · %d%%".format(sel.rotation, (sel.scale * 100).roundToInt()) + (if (sel.stretched) " · stretched" else ""),
+            color = s.accent, size = 15.sp, bold = true)
+        LcarsLabel("%.1f × %.1f × %.1f mm".format(w, d, h), color = s.text, size = 13.sp)
         FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             LcarsButton("⟲ 15°", color = s.nav[1], height = 34.dp, enabled = enabled) { vm.turnObject(sel.id, 15f) }
             LcarsButton("⟳ 15°", color = s.nav[1], height = 34.dp, enabled = enabled) { vm.turnObject(sel.id, -15f) }
             LcarsButton("90°", color = s.nav[1], height = 34.dp, enabled = enabled) { vm.turnObject(sel.id, 90f) }
-            LcarsButton("− 5%", color = s.nav[2], height = 34.dp, enabled = enabled) { vm.scaleObject(sel.id, sel.scale - 0.05f) }
-            LcarsButton("+ 5%", color = s.nav[2], height = 34.dp, enabled = enabled) { vm.scaleObject(sel.id, sel.scale + 0.05f) }
-            LcarsButton("100%", color = s.nav[2], height = 34.dp, enabled = enabled && sel.scale != 1f) { vm.scaleObject(sel.id, 1f) }
             LcarsButton("Copy", color = s.accent, height = 34.dp, enabled = enabled) { vm.copyObject(sel.id) }
             LcarsButton("Remove", color = s.alert, height = 34.dp, enabled = enabled && plate.objects.size > 1) { vm.deleteObject(sel.id); selected = null }
         }
+        ResizePanel(vm, sel, enabled)
+        FillPanel(vm, sel, enabled)
         // Filament for a one-part object (multi-colour parts keep theirs).
         if (sel.parts.size == 1) {
             val f = sel.parts[0].filament
@@ -238,3 +246,87 @@ fun FilamentsPanel(vm: AppViewModel, plate: Plate) {
 
 /** Box slot 0-3 → "1A".."1D", 4-7 → "2A".. */
 private fun slotName(i: Int) = "${i / 4 + 1}${'A' + i % 4}"
+
+/** Number box for the resizer: shows [value], hands back what you type when you press Done or leave it. */
+@Composable
+private fun NumberBox(label: String, value: Float, decimals: Int, enabled: Boolean, modifier: Modifier = Modifier, onSet: (Float) -> Unit) {
+    val s = LocalLcars.current
+    val shown = "%.${decimals}f".format(value)
+    var text by remember(shown) { mutableStateOf(shown) }
+    var focused by remember { mutableStateOf(false) }
+    fun commit() { text.replace(',', '.').toFloatOrNull()?.takeIf { it > 0f && "%.${decimals}f".format(it) != shown }?.let(onSet) }
+    androidx.compose.material3.OutlinedTextField(
+        value = text, onValueChange = { text = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(7) },
+        singleLine = true, enabled = enabled,
+        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = dev.vantara.replicatorops.ui.lcars.LcarsFont, fontSize = 16.sp, color = s.text),
+        label = { LcarsLabel(label, color = s.accent2, size = 11.sp) },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { commit() }),
+        modifier = modifier.onFocusChanged { f -> if (focused && !f.isFocused) commit(); focused = f.isFocused },
+    )
+}
+
+/** Resizer: percentage, slider, exact mm (locked together or one axis at a time), reset and apply to all. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ResizePanel(vm: AppViewModel, sel: PlacedObject, enabled: Boolean) {
+    val s = LocalLcars.current
+    var locked by remember { mutableStateOf(true) }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, s.nav[2], RoundedCornerShape(12.dp)).padding(8.dp)
+    ) {
+        LcarsLabel("Resize", color = s.nav[2], size = 14.sp, bold = true)
+        // Slider: 10 % … 400 %, applied when you let go.
+        var pct by remember(sel.id, sel.scale) { mutableFloatStateOf(sel.scale * 100f) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NumberBox("Scale %", sel.scale * 100f, 0, enabled, Modifier.width(110.dp)) { vm.scaleObject(sel.id, it / 100f) }
+            Spacer(Modifier.width(8.dp))
+            Slider(
+                value = pct.coerceIn(10f, 400f), onValueChange = { pct = it }, onValueChangeFinished = { vm.scaleObject(sel.id, pct / 100f) },
+                valueRange = 10f..400f, enabled = enabled, modifier = Modifier.weight(1f),
+                colors = SliderDefaults.colors(thumbColor = s.nav[2], activeTrackColor = s.nav[2], inactiveTrackColor = s.dim),
+            )
+            LcarsLabel("${pct.roundToInt()}%", color = s.text, size = 13.sp, modifier = Modifier.widthIn(min = 44.dp))
+        }
+        val (w, d, h) = sel.size
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            NumberBox("Width mm", w, 1, enabled, Modifier.weight(1f)) { vm.setObjectSize(sel.id, 0, it, locked) }
+            NumberBox("Depth mm", d, 1, enabled, Modifier.weight(1f)) { vm.setObjectSize(sel.id, 1, it, locked) }
+            NumberBox("Height mm", h, 1, enabled, Modifier.weight(1f)) { vm.setObjectSize(sel.id, 2, it, locked) }
+        }
+        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LcarsChip(if (locked) "🔒 Keep shape" else "🔓 Stretch one axis", selected = locked) { locked = !locked }
+            LcarsButton("− 5%", color = s.nav[2], height = 32.dp, enabled = enabled) { vm.scaleObject(sel.id, sel.scale - 0.05f) }
+            LcarsButton("+ 5%", color = s.nav[2], height = 32.dp, enabled = enabled) { vm.scaleObject(sel.id, sel.scale + 0.05f) }
+            LcarsButton("Reset", color = s.frameAlt, height = 32.dp, enabled = enabled && (sel.scale != 1f || sel.stretched)) { vm.resetObjectSize(sel.id) }
+            LcarsButton("Same size for all", color = s.accent2, height = 32.dp, enabled = enabled) { vm.applySizeToAll(sel.id) }
+        }
+        LcarsLabel(
+            if (locked) "Changing one size changes the others to keep its shape." else "Each size changes on its own: stretch it taller, wider or deeper.",
+            color = s.hint, size = 11.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/** Fill plate: as many copies as fit, or a set number. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FillPanel(vm: AppViewModel, sel: PlacedObject, enabled: Boolean) {
+    val s = LocalLcars.current
+    var copies by remember(sel.id) { mutableStateOf(4) }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, s.accent, RoundedCornerShape(12.dp)).padding(8.dp)
+    ) {
+        LcarsLabel("Fill plate", color = s.accent, size = 14.sp, bold = true)
+        FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LcarsButton("Fill the bed", color = s.accent, height = 34.dp, enabled = enabled) { vm.fillPlate(sel.id) }
+            LcarsButton("−", color = s.nav[1], height = 34.dp, enabled = enabled && copies > 1) { copies-- }
+            LcarsLabel("$copies", color = s.text, size = 17.sp, modifier = Modifier.widthIn(min = 28.dp))
+            LcarsButton("+", color = s.nav[1], height = 34.dp, enabled = enabled && copies < Arrange.MAX_COPIES) { copies++ }
+            LcarsButton("Make $copies", color = s.nav[1], height = 34.dp, enabled = enabled) { vm.fillPlate(sel.id, copies) }
+        }
+        LcarsLabel("Copies of the selected object, spaced like Arrange all. Other objects are re-arranged to make room.",
+            color = s.hint, size = 11.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
+    }
+}

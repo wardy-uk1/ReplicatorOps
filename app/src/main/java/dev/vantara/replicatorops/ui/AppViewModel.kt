@@ -1443,6 +1443,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun moveObject(id: Int, x: Float, y: Float) = editObject(id) { it.copy(x = x, y = y) }
     fun turnObject(id: Int, degrees: Float) = editObject(id) { it.copy(rotation = ((it.rotation + degrees) % 360f + 360f) % 360f) }
     fun scaleObject(id: Int, scale: Float) = editObject(id) { it.copy(scale = scale.coerceIn(0.1f, 10f)) }
+
+    /**
+     * Sets one dimension (0 = width, 1 = depth, 2 = height) to [mm]. Locked keeps the shape
+     * (everything scales together); unlocked stretches just that axis.
+     */
+    fun setObjectSize(id: Int, axis: Int, mm: Float, locked: Boolean) = editObject(id) { o ->
+        val now = o.size.toList()[axis]
+        if (now <= 0f || mm <= 0f) return@editObject o
+        val f = mm / now
+        if (locked) o.copy(scale = (o.scale * f).coerceIn(0.01f, 50f))
+        else when (axis) {
+            0 -> o.copy(sx = (o.sx * f).coerceIn(0.01f, 50f))
+            1 -> o.copy(sy = (o.sy * f).coerceIn(0.01f, 50f))
+            else -> o.copy(sz = (o.sz * f).coerceIn(0.01f, 50f))
+        }
+    }
+
+    /** Back to the size it came in at (no scaling or stretching). */
+    fun resetObjectSize(id: Int) = editObject(id) { it.copy(scale = 1f, sx = 1f, sy = 1f, sz = 1f) }
+
+    /** Gives every object on the plate the selected object's scale and stretch. */
+    fun applySizeToAll(id: Int) {
+        val plate = currentPlate() ?: return
+        val src = plate.objects.firstOrNull { it.id == id } ?: return
+        val resized = plate.objects.map { it.copy(scale = src.scale, sx = src.sx, sy = src.sy, sz = src.sz) }
+        val laid = Arrange.auto(resized)
+        setObjects(if (Arrange.allOnBed(laid)) laid else resized.map { Arrange.keepOnBed(it) })
+        if (!Arrange.allOnBed(laid)) say("They don't all fit at that size: some are off the bed")
+        Chirp.confirm()
+    }
+
+    /** Fills the bed with copies of an object ([count] = how many in total, or null for as many as fit). */
+    fun fillPlate(id: Int, count: Int? = null) {
+        val plate = currentPlate() ?: return
+        val src = plate.objects.firstOrNull { it.id == id } ?: return
+        viewModelScope.launch {
+            val laid = withContext(Dispatchers.Default) { Arrange.fill(plate.objects, src, count) }
+            val before = plate.objects.size
+            val added = laid.size - before
+            setObjects(laid)
+            val have = added + 1
+            when {
+                count != null && have < count -> { say("Only $have fit on the bed"); Chirp.deny() }
+                added <= 0 -> { say("No room for another copy"); Chirp.deny() }
+                else -> { say("${src.name}: $have on the plate"); Chirp.confirm() }
+            }
+        }
+    }
     fun setObjectFilament(id: Int, filament: Int) = editObject(id) { o -> o.copy(parts = o.parts.map { Part(it.triangles, filament) }) }
 
     fun copyObject(id: Int) {

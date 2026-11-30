@@ -143,6 +143,28 @@ class CuraSlicingTest {
         assertTrue(Plate(1, "", listOf(turned), null).fits())
     }
 
+    @Test fun fillPlateAndStretch() {
+        val o = Geometry.place(1, "cube", listOf(box(listOf(floatArrayOf(0f, 0f, 0f, 20f, 20f, 20f))) to 0))
+        // 20 mm cubes with a 6 mm gap: 10 per row and 10 rows on a 270 mm bed.
+        val full = Arrange.fill(listOf(o), o)
+        assertTrue("${full.size}", full.size in 90..110)
+        assertTrue(Plate(1, "", full, null).fits())
+        assertEquals(full.size, full.map { it.id }.distinct().size)
+        val five = Arrange.fill(listOf(o), o, 5)
+        assertEquals(5, five.size)
+        // Too many asked for: only what fits.
+        assertEquals(full.size, Arrange.fill(listOf(o), o, 500).size)
+        // Stretch along the height only.
+        val tall = o.copy(sz = 2f)
+        assertEquals(40f, tall.height, 0.01f)
+        assertEquals(20f, tall.size.first, 0.01f)
+        val wide = o.copy(sx = 1.5f, scale = 2f)
+        assertEquals(60f, wide.size.first, 0.01f)
+        assertEquals(40f, wide.size.second, 0.01f)
+        val b = wide.bounds()
+        assertEquals(60f, b[2] - b[0], 0.01f)
+    }
+
     private fun box(boxes: List<FloatArray>): FloatArray {
         val tri = ArrayList<Float>()
         for ((x0, y0, z0, x1, y1, z1) in boxes.map { listOf(it[0], it[1], it[2], it[3], it[4], it[5]) }) {

@@ -72,4 +72,39 @@ object Arrange {
         val dy = bedD / 2 - (b.minOf { it[1] } + b.maxOf { it[3] }) / 2
         return objects.map { it.copy(x = it.x + dx, y = it.y + dy) }
     }
+
+    /** Most copies "Fill plate" will make, and the most triangles the plate may hold (the phone's memory). */
+    const val MAX_COPIES = 200
+    const val MAX_TRIANGLES = 3_000_000
+
+    /** True when every object's footprint is inside the bed. */
+    fun allOnBed(objects: List<PlacedObject>, bedW: Float = 270f, bedD: Float = 270f): Boolean =
+        objects.all { o -> o.bounds().let { b -> b[0] >= -0.01f && b[1] >= -0.01f && b[2] <= bedW + 0.01f && b[3] <= bedD + 0.01f } }
+
+    /**
+     * Copies of [source] added until the plate is full ([count] = null) or until there are
+     * [count] of it in total, with everything packed by [auto]. Returns the new layout, or the
+     * best that fits when not all [count] copies do. Copies get fresh ids.
+     */
+    fun fill(objects: List<PlacedObject>, source: PlacedObject, count: Int? = null, bedW: Float = 270f, bedD: Float = 270f, gap: Float = GAP): List<PlacedObject> {
+        val tris = source.parts.sumOf { it.triangles.size / 9 }.coerceAtLeast(1)
+        val already = objects.sumOf { o -> o.parts.sumOf { it.triangles.size / 9 } }
+        val memoryCap = ((MAX_TRIANGLES - already) / tris).coerceAtLeast(0)
+        val wanted = count?.let { (it - 1).coerceAtLeast(0) } ?: MAX_COPIES
+        val limit = minOf(wanted, MAX_COPIES, memoryCap)
+        var nextId = (objects.maxOfOrNull { it.id } ?: 0) + 1
+        var best = auto(objects, bedW, bedD, gap).takeIf { allOnBed(it, bedW, bedD) } ?: objects
+        val current = ArrayList(objects)
+        // Quick upper bound from area, so huge counts don't take long.
+        val b = source.bounds()
+        val area = ((b[2] - b[0] + gap) * (b[3] - b[1] + gap)).coerceAtLeast(1f)
+        val byArea = (bedW * bedD / area).toInt() + 1
+        repeat(minOf(limit, byArea)) {
+            current += source.copy(id = nextId++)
+            val laid = auto(current, bedW, bedD, gap)
+            if (!allOnBed(laid, bedW, bedD)) return best
+            best = laid
+        }
+        return best
+    }
 }

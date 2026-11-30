@@ -36,7 +36,35 @@ data class PlacedObject(
     val y: Float,
     val rotation: Float = 0f,
     val scale: Float = 1f,
+    /** Extra stretch along the object's own width / depth / height (1 = none), on top of [scale]. */
+    val sx: Float = 1f,
+    val sy: Float = 1f,
+    val sz: Float = 1f,
 ) {
+    private val kx get() = scale * sx
+    private val ky get() = scale * sy
+    private val kz get() = scale * sz
+
+    /** Width, depth and height of the unscaled object (its own axes, before turning). */
+    val baseSize: Triple<Float, Float, Float> by lazy {
+        var x0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var y1 = -Float.MAX_VALUE; var z1 = 0f
+        for (p in parts) {
+            val t = p.triangles
+            var i = 0
+            while (i < t.size) {
+                x0 = minOf(x0, t[i]); x1 = maxOf(x1, t[i]); y0 = minOf(y0, t[i + 1]); y1 = maxOf(y1, t[i + 1]); z1 = maxOf(z1, t[i + 2])
+                i += 3
+            }
+        }
+        if (x0 > x1) Triple(0f, 0f, 0f) else Triple(x1 - x0, y1 - y0, z1)
+    }
+
+    /** Width, depth and height as it will print (mm, the object's own axes). */
+    val size: Triple<Float, Float, Float> get() = baseSize.let { (w, d, h) -> Triple(w * kx, d * ky, h * kz) }
+
+    /** True when it's been stretched along one axis more than the others. */
+    val stretched: Boolean get() = sx != 1f || sy != 1f || sz != 1f
+
     /** Outline seen from above (convex hull of the object's own points, before turning/scaling). */
     val hull: FloatArray by lazy { Geometry.hull(parts) }
 
@@ -45,13 +73,14 @@ data class PlacedObject(
         val t = part.triangles
         val out = FloatArray(t.size)
         val r = Math.toRadians(rotation.toDouble())
-        val c = Math.cos(r).toFloat() * scale; val sn = Math.sin(r).toFloat() * scale
+        val c = Math.cos(r).toFloat(); val sn = Math.sin(r).toFloat()
+        val ax = kx; val ay = ky; val az = kz
         var i = 0
         while (i < t.size) {
-            val px = t[i]; val py = t[i + 1]
+            val px = t[i] * ax; val py = t[i + 1] * ay
             out[i] = px * c - py * sn + x
             out[i + 1] = px * sn + py * c + y
-            out[i + 2] = t[i + 2] * scale
+            out[i + 2] = t[i + 2] * az
             i += 3
         }
         return out
@@ -62,10 +91,12 @@ data class PlacedObject(
         val h = hull
         val out = FloatArray(h.size)
         val r = Math.toRadians(rotation.toDouble())
-        val c = Math.cos(r).toFloat() * scale; val sn = Math.sin(r).toFloat() * scale
+        val c = Math.cos(r).toFloat(); val sn = Math.sin(r).toFloat()
+        val ax = kx; val ay = ky
         for (i in 0 until h.size / 2) {
-            out[i * 2] = h[i * 2] * c - h[i * 2 + 1] * sn + x
-            out[i * 2 + 1] = h[i * 2] * sn + h[i * 2 + 1] * c + y
+            val px = h[i * 2] * ax; val py = h[i * 2 + 1] * ay
+            out[i * 2] = px * c - py * sn + x
+            out[i * 2 + 1] = px * sn + py * c + y
         }
         return out
     }
@@ -83,7 +114,7 @@ data class PlacedObject(
     val height: Float get() {
         var m = 0f
         for (p in parts) { var i = 2; while (i < p.triangles.size) { m = maxOf(m, p.triangles[i]); i += 3 } }
-        return m * scale
+        return m * kz
     }
 }
 
