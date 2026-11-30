@@ -76,6 +76,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("chirps", true)
         set(v) = sp.edit().putBoolean("chirps", v).apply()
 
+    /** PADD mode: dedicated printer tablet (home screen, screen always on, pinned). */
+    var paddMode: Boolean
+        get() = sp.getBoolean("padd_mode", false)
+        set(v) = sp.edit().putBoolean("padd_mode", v).apply()
+
     /** Computer voice: the phone's text-to-speech voice (null = default), pitch, speed and chirp. */
     var voiceName: String?
         get() = sp.getString("voice_name", null)

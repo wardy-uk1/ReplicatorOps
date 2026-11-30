@@ -128,6 +128,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // PADD mode: screen always on, and pin the app once per start.
+        dev.vantara.replicatorops.ui.PaddMode.apply(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIncoming(intent)

@@ -116,6 +116,8 @@ class StarbaseUplink(private val context: Context, private val http: OkHttpClien
 
     /** Hands the downloaded APK to Android's package installer. */
     fun install(apk: File) {
+        // A pinned app (PADD mode) can't open the installer, so unpin first.
+        dev.vantara.replicatorops.ui.PaddMode.unpinForUpdate()
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, "application/vnd.android.package-archive")

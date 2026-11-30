@@ -191,6 +191,8 @@ fun ConfigScreen(vm: AppViewModel) {
 
         RedAlertSection(vm)
 
+        PaddModeSection()
+
         LcarsSectionHeader("Diagnostics", color = s.nav[2])
         LcarsReadout(
             "Link",
