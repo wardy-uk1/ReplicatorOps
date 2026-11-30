@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.15
+## 2.2.0-beta.15 · Stardate 202630.11
 - PADD mode: removed the home-screen launcher option. PADD mode now keeps the screen on and pins the app (hold Back + Overview to unpin)
 
 ## 2.2.0-beta.14 · Stardate 202630.11
