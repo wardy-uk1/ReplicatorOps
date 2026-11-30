@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.14
+## 2.2.0-beta.14 · Stardate 202630.11
 - PADD mode: the app now checks its home-screen entry every time it opens and switches it back on if Android has turned it off
 - PADD mode: new readouts (Home entry, Home apps found) to help track down home-screen problems
 
