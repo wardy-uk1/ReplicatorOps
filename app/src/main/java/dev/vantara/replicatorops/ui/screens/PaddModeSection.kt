@@ -32,13 +32,12 @@ fun PaddModeSection() {
     var tick by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
     val on = remember(tick) { PaddMode.isOn(context) }
-    val home = remember(tick) { PaddMode.isHomeApp(context) }
     val pinned = remember(tick) { activity?.let { PaddMode.isPinned(it) } == true }
 
     LcarsSectionHeader("PADD mode", color = s.nav[3])
     LcarsLabel(
-        "For a tablet that lives by the printer. Replicator Ops becomes the home screen so it opens at boot, " +
-            "the screen stays on, and the app is pinned. Hold Back + Overview to unpin.",
+        "For a tablet that lives by the printer. The screen stays on while Replicator Ops is open, " +
+            "and the app is pinned. Hold Back + Overview to unpin.",
         color = s.hint, size = 12.sp, maxLines = 4,
     )
     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -46,16 +45,9 @@ fun PaddModeSection() {
         LcarsChip("Off", selected = !on) { PaddMode.setOn(context, false); tick++ }
     }
     if (on && activity != null) {
-        LcarsReadout("Home screen", if (home) "Replicator Ops" else "Not set", valueColor = if (home) s.text else s.alert)
         LcarsReadout("Pinned", if (pinned) "Yes" else "No")
-        val entry = remember(tick) { PaddMode.homeEntryOn(context) }
-        val listed = remember(tick) { PaddMode.homeCandidates(context) }
-        LcarsReadout("Home entry", if (entry) "On" else "Off", valueColor = if (entry) s.text else s.alert)
-        LcarsReadout("Home apps found", if (listed.contains(context.packageName)) "${listed.size} (includes this app)" else "${listed.size} (this app missing)")
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!home) LcarsButton("Set as home screen", color = s.nav[3], height = 34.dp) { PaddMode.chooseHome(activity) }
-            if (!pinned) LcarsButton("Pin now", color = s.accent, height = 34.dp) { PaddMode.pinNow(activity); tick++ }
+        if (!pinned) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LcarsButton("Pin now", color = s.accent, height = 34.dp) { PaddMode.pinNow(activity); tick++ }
         }
-        if (!home) LcarsLabel("Pick Replicator Ops and choose Always.", color = s.hint, size = 12.sp)
     }
 }

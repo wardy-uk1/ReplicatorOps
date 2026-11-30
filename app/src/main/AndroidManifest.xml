@@ -32,11 +32,6 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
-        <!-- PADD mode: see which home apps are installed -->
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.HOME" />
-        </intent>
     </queries>
 
     <application
@@ -82,19 +77,6 @@
             </intent-filter>
         </activity>
 
-        <!-- PADD mode: lets Replicator Ops be the home screen on a dedicated tablet.
-             Disabled until PADD mode is switched on in Config, so phones are unaffected. -->
-        <activity-alias
-            android:name=".PaddHome"
-            android:targetActivity=".MainActivity"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity-alias>
 
         <service
             android:name=".alert.RedAlertService"
