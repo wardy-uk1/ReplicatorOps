@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.12
+## 2.2.0-beta.12 · Stardate 202630.11
 - Fixed: switching PADD mode on pinned the app straight away, which stopped "Set as home screen" from opening. It now pins only once Replicator Ops is the home screen
 
 ## 2.2.0-beta.11 · Stardate 202630.11
