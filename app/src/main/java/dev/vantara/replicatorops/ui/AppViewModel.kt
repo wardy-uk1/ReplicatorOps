@@ -98,6 +98,7 @@ enum class Screen(val label: String) {
     SLICER("Slicer"),
     COMMANDS("Commands"),
     CONFIG("Config"),
+    DISPLAY_MATRIX("Display Matrix"),
     STORES("Stores"),
     LOG("Log");
 
@@ -112,7 +113,9 @@ enum class Screen(val label: String) {
 val SIDEBAR_SCREENS: List<Screen> = buildList {
     addAll(listOf(Screen.STATUS, Screen.CONTROL, Screen.SYSTEMS, Screen.FILES))
     add(Screen.SLICER) // on-phone slicer (CuraEngine)
-    addAll(listOf(Screen.TIMELAPSE, Screen.COMMANDS, Screen.CONFIG))
+    addAll(listOf(Screen.TIMELAPSE, Screen.COMMANDS))
+    add(Screen.DISPLAY_MATRIX) // wallpaper and lock screen
+    add(Screen.CONFIG)
 }
 
 enum class LogPeriod(val label: String, val days: Int?) { DAY("Day", 1), WEEK("Week", 7), MONTH("Month", 30), YEAR("Year", 365), ALL("All", null); }

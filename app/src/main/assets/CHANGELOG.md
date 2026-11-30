@@ -4,6 +4,11 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.13
+- New Display Matrix screen in the menu: LCARS wallpaper and lock screen art, drawn to fit your exact screen (phones, tablets either way up, and foldables)
+- Pick 24th or 25th Century, and switch the number grids, temperature readouts and your printer's name on or off. Previews update as you go
+- Set home, Set lock, Set both, or Save to gallery (Pictures › Replicator Ops). On Xiaomi phones, if the lock screen doesn't change, save to the gallery and set it from there
+
 ## 2.2.0-beta.12 · Stardate 202630.11
 - Fixed: switching PADD mode on pinned the app straight away, which stopped "Set as home screen" from opening. It now pins only once Replicator Ops is the home screen
 

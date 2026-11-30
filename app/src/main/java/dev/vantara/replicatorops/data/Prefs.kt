@@ -81,6 +81,24 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("padd_mode", false)
         set(v) = sp.edit().putBoolean("padd_mode", v).apply()
 
+    // ---- Display Matrix (wallpaper and lock screen) --------------------------------
+    /** "24" or "25"; null = follow the app's style. */
+    var matrixStyle: String?
+        get() = sp.getString("matrix_style", null)
+        set(v) = sp.edit().putString("matrix_style", v).apply()
+
+    var matrixGrids: Boolean
+        get() = sp.getBoolean("matrix_grids", true)
+        set(v) = sp.edit().putBoolean("matrix_grids", v).apply()
+
+    var matrixReadouts: Boolean
+        get() = sp.getBoolean("matrix_readouts", true)
+        set(v) = sp.edit().putBoolean("matrix_readouts", v).apply()
+
+    var matrixName: Boolean
+        get() = sp.getBoolean("matrix_name", false)
+        set(v) = sp.edit().putBoolean("matrix_name", v).apply()
+
     /** Computer voice: the phone's text-to-speech voice (null = default), pitch, speed and chirp. */
     var voiceName: String?
         get() = sp.getString("voice_name", null)

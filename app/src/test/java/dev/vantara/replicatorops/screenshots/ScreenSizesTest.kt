@@ -41,7 +41,7 @@ class ScreenSizesTest {
 
     @get:Rule val compose = createComposeRule()
 
-    private val screens = listOf(Screen.STATUS, Screen.CONTROL, Screen.SYSTEMS, Screen.FILES, Screen.COMMANDS, Screen.CONFIG, Screen.SLICER)
+    private val screens = listOf(Screen.STATUS, Screen.CONTROL, Screen.SYSTEMS, Screen.FILES, Screen.COMMANDS, Screen.CONFIG, Screen.SLICER, Screen.DISPLAY_MATRIX)
 
     private fun sample(): PrinterState = PrinterState(
         connection = Connection.CONNECTED,

@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Display Matrix: set the wallpaper / lock screen, and save to the gallery on Android 9 and older -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Starbase Uplink: install downloaded updates -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

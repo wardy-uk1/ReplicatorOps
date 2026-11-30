@@ -226,6 +226,7 @@ internal fun App(vm: AppViewModel) {
             Screen.TIMELAPSE -> TimelapseScreen(vm)
             Screen.SLICER -> SlicerScreen(vm)
             Screen.COMMANDS -> CommandsScreen(vm)
+            Screen.DISPLAY_MATRIX -> dev.vantara.replicatorops.ui.screens.DisplayMatrixScreen(vm)
             Screen.CONFIG -> ConfigScreen(vm)
             Screen.STORES -> StoresScreen(vm)
             Screen.LOG -> LogScreen(vm)
