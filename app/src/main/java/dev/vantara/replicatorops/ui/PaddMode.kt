@@ -36,13 +36,26 @@ object PaddMode {
 
     fun setOn(context: Context, on: Boolean) {
         Prefs(context).paddMode = on
-        context.packageManager.setComponentEnabledSetting(
-            alias(context),
-            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP,
-        )
+        syncAlias(context, on)
         if (on) askedToPin = false
         context.findActivity()?.let { apply(it) }
+    }
+
+    /** Makes the home-screen entry match the switch (and repairs it if Android reset it). */
+    fun syncAlias(context: Context, on: Boolean) {
+        val want = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        val pm = context.packageManager
+        if (pm.getComponentEnabledSetting(alias(context)) != want)
+            runCatching { pm.setComponentEnabledSetting(alias(context), want, PackageManager.DONT_KILL_APP) }
+    }
+
+    /** For the Config readout: is the home entry switched on, and which apps can be home. */
+    fun homeEntryOn(context: Context): Boolean =
+        context.packageManager.getComponentEnabledSetting(alias(context)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
+    fun homeCandidates(context: Context): List<String> {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return context.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.distinct()
     }
 
     /** True when Android will open Replicator Ops for the Home button and at boot. */
@@ -70,6 +83,7 @@ object PaddMode {
     fun apply(activity: Activity) {
         current = WeakReference(activity)
         val on = isOn(activity)
+        syncAlias(activity, on)
         if (on) {
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             // Only pin once we're the home screen: a pinned app can't open the home-app chooser.
