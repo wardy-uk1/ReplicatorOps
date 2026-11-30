@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.10
+## 2.2.0-beta.10 · Stardate 202630.11
 - Slicer: the 3D preview now shows each filament in the colour of the Box slot you pick (or your custom colour), and the picture sent to the printer matches
 - Slicer: custom filament: tap + next to the Box slots to pick a colour (swatches or a #hex code) and type for a spool you haven't loaded yet. Slice and upload now; the printer's Match filament screen pairs it with the spool when you start the print
 
