@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.1
+## 2.2.1 · Stardate 202630.11
 - Fixed: the app closed as soon as you opened the Slicer
 - Fixed: an object with a "%" in its name could close the app when selected on the Arrange panel
 
