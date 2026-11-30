@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.11
+## 2.2.0-beta.11 · Stardate 202630.11
 - New PADD mode (Config): turns a spare tablet into a dedicated Replicator console. Replicator Ops becomes the home screen so it opens when the tablet boots, the screen stays on, and the app pins itself (hold Back + Overview to unpin)
 - Starbase Uplink unpins the app before installing an update, then it pins itself again when it restarts
 
