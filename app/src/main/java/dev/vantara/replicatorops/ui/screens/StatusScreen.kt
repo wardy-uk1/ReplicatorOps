@@ -129,7 +129,7 @@ fun StatusScreen(vm: AppViewModel) {
                         LcarsLabel("%.1f%%".format(p.progress * 100), color = s.accent, size = 28.sp, bold = true)
                         Spacer(Modifier.width(8.dp))
                         val layer = if ((p.totalLayers ?: 0) > 0) "Layer ${p.currentLayer ?: 0}/${p.totalLayers} · " else ""
-                        val left = formatDuration(p.remainingSeconds ?: m?.estimatedSeconds?.minus(p.printDuration))
+                        val left = formatDuration(p.remaining(p.slicerEstimate ?: m?.estimatedSeconds))
                         LcarsLabel("$layer$left left", color = s.accent2, size = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
                     }
                 }

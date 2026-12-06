@@ -89,7 +89,7 @@ class MoonrakerClient(
         socket = null
         failPending("Disconnected")
         synchronized(objects) { objects.clear() }
-        _state.value = PrinterState()
+        _state.value = PrinterState(); estimateFile = null
     }
 
     private fun openSocket() {
@@ -280,6 +280,21 @@ class MoonrakerClient(
             snapshot = HashMap(objects)
         }
         _state.update { derive(it, snapshot) }
+        estimateFor(_state.value.filename)
+    }
+
+    /** File whose slicer estimate we have (or are fetching). */
+    @Volatile private var estimateFile: String? = null
+
+    private fun estimateFor(file: String?) {
+        if (file == estimateFile) return
+        estimateFile = file
+        _state.update { it.copy(slicerEstimate = null) }
+        if (file.isNullOrBlank()) return
+        scope.launch {
+            val est = runCatching { metadata(file).estimatedSeconds }.getOrNull()
+            if (estimateFile == file && est != null) _state.update { it.copy(slicerEstimate = est) }
+        }
     }
 
     private fun deepMerge(old: JsonObject, new: JsonObject): JsonObject {

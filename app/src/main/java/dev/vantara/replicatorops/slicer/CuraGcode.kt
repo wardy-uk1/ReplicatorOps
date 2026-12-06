@@ -141,6 +141,32 @@ object CuraGcode {
         add("; ---- end of filament change ----")
     }
 
+    /** Time the Box's cut, unload and load take on top of the moves in a filament change (s). */
+    const val BOX_SWAP_SECONDS = 70.0  // QIDI Studio: 35 s unload + 35 s load
+
+    /** Rough seconds for one filament change: its extrusion moves plus the Box's own work. */
+    fun toolChangeSeconds(lines: List<String>): Double {
+        var t = BOX_SWAP_SECONDS
+        for (l in lines) {
+            if (!l.startsWith("G1 ")) continue
+            val e = E_WORD.find(l)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
+            val f = F_WORD.find(l)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
+            if (f > 0) t += kotlin.math.abs(e) / (f / 60.0)
+        }
+        return t
+    }
+
+    private val E_WORD = Regex("\\bE(-?[0-9.]+)")
+    private val F_WORD = Regex("\\bF([0-9.]+)")
+
+    /** M73 for Klipper/the printer: percent done and minutes left, by time rather than file size. */
+    fun m73(elapsed: Double, total: Double): String {
+        if (total <= 0) return "M73 P0"
+        val p = (100.0 * elapsed / total).toInt().coerceIn(0, 100)
+        val r = kotlin.math.ceil(((total - elapsed) / 60.0).coerceAtLeast(0.0)).toInt()
+        return "M73 P$p R$r"
+    }
+
     fun finish(
         raw: File, target: File, header: List<String>, thumbnails: List<Pair<Int, String>>,
         tc: ToolChange = ToolChange(),
@@ -151,6 +177,21 @@ object CuraGcode {
         val layers = raw.bufferedReader().useLines { lines ->
             lines.take(5000).firstOrNull { it.startsWith(";LAYER_COUNT:") }?.substringAfter(':')?.trim()?.toIntOrNull()
         } ?: 0
+        // Filament changes CuraEngine doesn't time: count them so the estimate includes the Box's work.
+        val changes = raw.bufferedReader().useLines { lines ->
+            var from: Int? = null
+            var n = 0
+            for (l in lines) {
+                if (l.startsWith(TC_FROM)) from = l.removePrefix(TC_FROM).trim().toIntOrNull()
+                else if (l.startsWith(TC_TO) && from != null) {
+                    val to = l.removePrefix(TC_TO).trim().toIntOrNull()
+                    if (to != null && tc.tools.getOrElse(from!!) { from!! } != tc.tools.getOrElse(to) { to }) n++
+                    from = null
+                }
+            }
+            n
+        }
+        val perChange = toolChangeSeconds(toolChange(0, 1, 1.0, tc))
         var seconds: Double? = null
         var filament: Double? = null
         var perExtruder: List<Double> = emptyList()
@@ -162,15 +203,21 @@ object CuraGcode {
             }
         }
         header.forEach(::scan)
+        // CuraEngine's time plus the filament changes.
+        val curaSeconds = seconds
+        val total = curaSeconds?.let { it + changes * perChange }
+        val outHeader = header.map { if (it.startsWith(";TIME:") && total != null) ";TIME:${total.toLong()}" else it }
         target.bufferedWriter().use { w ->
             raw.bufferedReader().useLines { lines ->
                 var top = true
                 var changing: Int? = null
                 var lastZ = 0.0
                 var currentTool = initialTool
+                var elapsed = 0.0       // CuraEngine's time so far (from ;TIME_ELAPSED)
+                var changesSoFar = 0
                 fun endTop(generated: String?) {
                     top = false
-                    header.forEach { w.write(it); w.write("\n") }
+                    outHeader.forEach { w.write(it); w.write("\n") }
                     generated?.let { w.write(it); w.write("\n") }
                     for ((px, b64) in thumbnails) {
                         w.write(";\n; thumbnail begin ${px}x$px ${b64.length}\n")
@@ -196,7 +243,7 @@ object CuraGcode {
                             val toE = line.removePrefix(TC_TO).trim().toIntOrNull() ?: 0
                             val from = tc.tools.getOrElse(changing!!) { changing!! }
                             val to = tc.tools.getOrElse(toE) { toE }
-                            if (from != to) toolChange(from, to, lastZ, tc).forEach { w.write(it); w.write("\n") }
+                            if (from != to) { toolChange(from, to, lastZ, tc).forEach { w.write(it); w.write("\n") }; changesSoFar++ }
                             currentTool = to
                             changing = null
                         }
@@ -212,6 +259,12 @@ object CuraGcode {
                         line.startsWith(";LAYER:") -> {
                             w.write(line); w.write("\n")
                             line.substringAfter(':').trim().toIntOrNull()?.let { w.write("SET_PRINT_STATS_INFO CURRENT_LAYER=${it + 1}\n") }
+                            // Progress by time, so the printer and the app show a true "time left".
+                            if (total != null) { w.write(m73(elapsed + changesSoFar * perChange, total)); w.write("\n") }
+                        }
+                        line.startsWith(";TIME_ELAPSED:") -> {
+                            line.substringAfter(':').trim().toDoubleOrNull()?.let { elapsed = it }
+                            w.write(line); w.write("\n")
                         }
                         else -> {
                             // Single heater: drop any "T<n>" CuraEngine adds to temperature commands.
@@ -223,6 +276,7 @@ object CuraGcode {
                 }
             }
         }
+        if (total != null) seconds = total
         return Info(layers, seconds, filament, perExtruder)
     }
 }

@@ -69,6 +69,8 @@ data class PrinterState(
     /** How far through the file the printer has read (bytes), for the live print view. */
     val filePosition: Long = 0L,
     val printDuration: Double = 0.0,
+    /** The slicer's total time for the file being printed (s), from its metadata. */
+    val slicerEstimate: Double? = null,
     val totalDuration: Double = 0.0,
     val filamentUsedMm: Double = 0.0,
     val currentLayer: Int? = null,
@@ -109,7 +111,24 @@ data class PrinterState(
 
     /** Remaining seconds, estimated from elapsed print time and file progress. */
     val remainingSeconds: Double?
-        get() = if (progress > 0.01 && printDuration > 0) printDuration / progress - printDuration else null
+        get() = remaining(slicerEstimate)
+
+    /**
+     * Time left. Progress from the file's position runs unevenly (dense first layers take
+     * longer per byte), so dividing elapsed time by it can double the answer early on. With the
+     * slicer's estimate ([estimate], total seconds) we start from that and lean on the
+     * printer's actual pace as the print goes on.
+     */
+    fun remaining(estimate: Double?): Double? {
+        val p = progress.coerceIn(0.0, 1.0)
+        val byPace = if (p > 0.01 && printDuration > 0) printDuration / p - printDuration else null
+        val est = estimate?.takeIf { it > 0 } ?: return byPace
+        // Slicer's time left at this point, adjusted for the speed factor.
+        val bySlicer = est * (1 - p) / speedFactor.coerceIn(0.1, 5.0)
+        if (byPace == null) return bySlicer
+        val w = (p * 1.5).coerceIn(0.0, 1.0)
+        return (1 - w) * bySlicer + w * byPace
+    }
 }
 
 data class GcodeFile(

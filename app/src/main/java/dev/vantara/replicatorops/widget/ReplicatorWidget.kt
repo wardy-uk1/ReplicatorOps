@@ -37,7 +37,7 @@ data class WidgetData(
     val alert: Boolean,
 ) {
     companion object {
-        fun of(printState: String?, online: Boolean, progress: Double, duration: Double, filename: String?): WidgetData {
+        fun of(printState: String?, online: Boolean, progress: Double, duration: Double, filename: String?, remaining: Double? = null): WidgetData {
             if (!online) return WidgetData("Offline", null, null, null, alert = true)
             val busy = printState == "printing" || printState == "paused"
             val label = when (printState) {
@@ -49,13 +49,14 @@ data class WidgetData(
                 else -> "Standing by"
             }
             val pct = if (busy || printState == "complete") (progress * 100).toInt().coerceIn(0, 100) else null
-            val left = if (busy && progress > 0.01 && duration > 0) formatDuration(duration / progress - duration) + " left" else null
+            val leftSeconds = remaining ?: if (progress > 0.01 && duration > 0) duration / progress - duration else null
+            val left = if (busy && leftSeconds != null) formatDuration(leftSeconds) + " left" else null
             val name = filename?.substringAfterLast('/')?.substringBeforeLast('.')?.takeIf { busy || printState == "complete" }
             return WidgetData(label, pct, left, name, alert = printState == "error" || printState == "paused")
         }
 
         fun of(p: PrinterState): WidgetData =
-            of(if (p.ready) p.printState else null, p.ready, p.progress, p.printDuration, p.filename)
+            of(if (p.ready) p.printState else null, p.ready, p.progress, p.printDuration, p.filename, p.remainingSeconds)
     }
 }
 
