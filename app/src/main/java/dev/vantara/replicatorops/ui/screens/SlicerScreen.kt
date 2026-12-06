@@ -97,19 +97,10 @@ fun SlicerScreen(vm: AppViewModel) {
             else -> (if (model == null) "Awaiting pattern" else null) to false
         }
 
-        // Show each filament in the colour it will print in (custom colour or chosen Box slot).
-        val choice by vm.slotChoice.collectAsState()
-        val custom by vm.customFilament.collectAsState()
-        val printerNow by vm.printer.collectAsState()
-        val plateNow = model?.second
-        val colours = remember(plateNow, choice, custom, printerNow.box) {
-            plateNow?.let { pl -> vm.effectiveFilaments(pl).mapNotNull { (t, n) -> n.color?.let { t to it } }.toMap() } ?: emptyMap()
-        }
-
         @Composable
         fun Preview(mod: Modifier) {
             Box(mod.clip(RoundedCornerShape(14.dp)).border(2.dp, s.frameAlt, RoundedCornerShape(14.dp))) {
-                MeshPreview(model?.second, status, busyStatus, Modifier.fillMaxSize(), colours)
+                MeshPreview(model?.second, status, busyStatus, Modifier.fillMaxSize())
             }
         }
 

@@ -1315,7 +1315,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess { model ->
                     _sliceSettings.value = SliceSettings.fromProject(model.projectSettings)
                     _adviceDone.value = emptySet()
-                    _customFilament.value = emptyMap(); engine.open(model, 0)
+                    engine.open(model, 0)
                 }
                 .onFailure { e -> Chirp.deny(); say(e.message ?: "Couldn't read that model") }
         }
@@ -1535,50 +1535,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val keep = _slotChoice.value.filterKeys { k -> needs.any { it.tool == k } }
         if (slotChoiceFor?.number == plate.number && keep.size == needs.size) return
         slotChoiceFor = plate
-        val custom = _customFilament.value.keys
-        _slotChoice.value = (FilamentMapping.suggest(needs, box.slots, box.toolMap) + keep).filterKeys { it !in custom }
+        _slotChoice.value = FilamentMapping.suggest(needs, box.slots, box.toolMap) + keep
     }
 
-    fun chooseSlot(tool: Int, slot: Int) {
-        _customFilament.update { it - tool }
-        _slotChoice.update { it + (tool to slot) }
-    }
-
-    /** A filament set by hand (colour and type) for a spool that isn't in the Box yet. */
-    data class CustomFilament(val type: String, val color: Long)
-
-    private val _customFilament = MutableStateFlow<Map<Int, CustomFilament>>(emptyMap())
-    val customFilament: StateFlow<Map<Int, CustomFilament>> = _customFilament.asStateFlow()
-
-    /** Uses a custom colour and type for [tool]; the printer's Match filament screen pairs it with a spool at print time. */
-    fun setCustomFilament(tool: Int, type: String, color: Long) {
-        _slotChoice.update { it - tool }
-        _customFilament.update { it + (tool to CustomFilament(type, color or 0xFF000000L)) }
-    }
-
-    fun clearCustomFilament(tool: Int) {
-        _customFilament.update { it - tool }
-        currentPlate()?.let { slotChoiceFor = null; suggestSlots(it) }
-    }
-
-    /**
-     * The colour and type each filament of [plate] will print in: a custom one, else the Box
-     * slot chosen for it, else what the model file says.
-     */
-    fun effectiveFilaments(plate: Plate): Map<Int, ToolNeed> {
-        val box = printer.value.box
-        val custom = _customFilament.value
-        val choice = _slotChoice.value
-        return filamentNeeds(plate).associate { n ->
-            val c = custom[n.tool]
-            val slot = choice[n.tool]?.let { box?.slots?.getOrNull(it) }?.takeIf { it.loaded }
-            n.tool to when {
-                c != null -> ToolNeed(n.tool, c.type, c.color)
-                slot != null -> ToolNeed(n.tool, n.type, slot.color ?: n.color)
-                else -> n
-            }
-        }
-    }
+    fun chooseSlot(tool: Int, slot: Int) { _slotChoice.update { it + (tool to slot) } }
 
     // ---- Layer preview (sliced file) and live print view (file being printed) ----------
 
@@ -1665,49 +1625,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val done = slicer?.state?.value as? SliceState.Done ?: return
         // Point each filament at the Box slot chosen on the Slicer screen.
         val needs = filamentNeeds(done.plate)
-        val map = _slotChoice.value.filterKeys { k -> needs.any { it.tool == k } && k !in _customFilament.value }
+        val map = _slotChoice.value.filterKeys { k -> needs.any { it.tool == k } }
         val box = printer.value.box
         if (map.isNotEmpty() && box != null) {
             viewModelScope.launch { runCatching { client.gcode(FilamentMapping.gcode(map)) } }
         }
         val s = sliceSettings.value
         // The printer's screen reads QIDI Studio's ".gcode.3mf" (picture, time, weight, filaments), so pack it that way.
-        val custom = _customFilament.value
         val filaments = needs.map { n ->
-            val c = custom[n.tool]
-            val slot = map[n.tool]?.let { i -> box?.slots?.getOrNull(i) }?.takeIf { it.loaded && c == null }
+            val slot = map[n.tool]?.let { i -> box?.slots?.getOrNull(i) }?.takeIf { it.loaded }
             QidiPackage.Filament(
                 tool = n.tool,
-                // QIDI lists "PLA Silk" etc. as type PLA; the id says which PLA.
-                type = c?.type?.substringBefore(' ') ?: n.type ?: s.filament,
-                color = c?.color ?: slot?.color ?: n.color,
+                type = n.type ?: s.filament,
+                color = slot?.color ?: n.color,
                 usedMm = done.toolMm[n.tool] ?: if (needs.size == 1) done.filamentMm else 0.0,
-                id = c?.let { QidiPackage.defaultId(it.type) } ?: slot?.filamentId,
+                id = slot?.filamentId,
             )
         }
-        val colours = filaments.mapNotNull { f -> f.color?.let { f.tool to it } }.toMap()
         val base = done.gcode.name.removeSuffix(".gcode")
         val dir = getApplication<Application>().cacheDir
         viewModelScope.launch {
             _loadState.value = LoadState.Receiving
-            // Pictures in the colours it will print in.
-            val pics = withContext(Dispatchers.Default) {
-                runCatching {
-                    val r = dev.vantara.replicatorops.slicer.MeshRenderer(done.plate.triangles,
-                        dev.vantara.replicatorops.slicer.MeshRenderer.tintFor(done.plate) { colours[it] })
-                    android.util.Base64.decode(r.thumbnailBase64(512), android.util.Base64.DEFAULT) to
-                        android.util.Base64.decode(r.thumbnailBase64(300), android.util.Base64.DEFAULT)
-                }.getOrNull()
-            }
-            val thumbFile = pics?.second?.let { b -> runCatching { File(dir, "$base-sent.png").also { it.writeBytes(b) } }.getOrNull() } ?: done.thumbnail
             val packed = withContext(Dispatchers.IO) {
                 runCatching {
                     val job = QidiPackage.Job(
                         gcode = done.gcode, name = base, seconds = done.seconds, layers = done.layers,
                         layerHeight = s.layerHeight, nozzleTemp = s.nozzleTemp, bedTemp = s.bedTemp,
                         filaments = filaments, supports = s.supports,
-                        picture = pics?.first ?: done.picture?.takeIf { it.exists() }?.readBytes(),
-                        small = pics?.second ?: done.thumbnail?.takeIf { it.exists() }?.readBytes(),
+                        picture = done.picture?.takeIf { it.exists() }?.readBytes(),
+                        small = done.thumbnail?.takeIf { it.exists() }?.readBytes(),
                     )
                     File(dir, "$base.gcode.3mf").also { QidiPackage.write(job, it) }
                 }.getOrElse {
@@ -1718,7 +1664,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _loadState.value = LoadState.Ready(IncomingPattern(packed.name, packed, PatternKind.SLICED))
             beamPattern(
                 FileMeta(
-                    thumbnailUrl = thumbFile?.let { "file://" + it.absolutePath },
+                    thumbnailUrl = done.thumbnail?.let { "file://" + it.absolutePath },
                     estimatedSeconds = done.seconds.takeIf { it > 0 },
                     filamentMm = done.filamentMm.takeIf { it > 0 },
                     filamentGrams = filaments.sumOf { it.grams }.takeIf { it > 0 },
