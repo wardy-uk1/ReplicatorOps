@@ -143,6 +143,16 @@ class CuraSlicingTest {
         assertTrue(Plate(1, "", listOf(turned), null).fits())
     }
 
+    @Test fun fillPlate() {
+        val o = Geometry.place(1, "cube", listOf(box(listOf(floatArrayOf(0f, 0f, 0f, 20f, 20f, 20f))) to 0))
+        val full = Arrange.fill(listOf(o), o)
+        assertTrue("${full.size}", full.size in 90..110)
+        assertTrue(Plate(1, "", full, null).fits())
+        assertEquals(full.size, full.map { it.id }.distinct().size)
+        assertEquals(5, Arrange.fill(listOf(o), o, 5).size)
+        assertEquals(full.size, Arrange.fill(listOf(o), o, 500).size)
+    }
+
     private fun box(boxes: List<FloatArray>): FloatArray {
         val tri = ArrayList<Float>()
         for ((x0, y0, z0, x1, y1, z1) in boxes.map { listOf(it[0], it[1], it[2], it[3], it[4], it[5]) }) {

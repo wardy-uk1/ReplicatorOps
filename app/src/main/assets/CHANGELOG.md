@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.3.0
+- Slicer: Fill plate: tap an object, then "Fill the bed" for as many copies as fit, or pick how many with − and + and tap "Replicate ×N" (it tells you if they won't all fit). Copies are spaced like Arrange all
+
 ## 2.2.2 · Stardate 202606.12
 - Fixed: "time left" could be double the real time early in a print. Time left now starts from the slicer's estimate and leans on the printer's actual pace as the print goes on (Status, notification, widget and voice)
 - Phone-sliced files now tell the printer their progress by time (M73 at every layer), so the percentage and time left run evenly

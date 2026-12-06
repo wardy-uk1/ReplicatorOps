@@ -39,7 +39,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.vantara.replicatorops.slicer.Arrange
 import dev.vantara.replicatorops.slicer.Geometry
+import dev.vantara.replicatorops.slicer.PlacedObject
 import dev.vantara.replicatorops.slicer.Plate
 import dev.vantara.replicatorops.ui.AppViewModel
 import dev.vantara.replicatorops.ui.lcars.Chirp
@@ -156,6 +158,7 @@ fun ArrangePanel(vm: AppViewModel, plate: Plate, enabled: Boolean) {
             LcarsButton("Copy", color = s.accent, height = 34.dp, enabled = enabled) { vm.copyObject(sel.id) }
             LcarsButton("Remove", color = s.alert, height = 34.dp, enabled = enabled && plate.objects.size > 1) { vm.deleteObject(sel.id); selected = null }
         }
+        FillPanel(vm, sel, enabled)
         // Filament for a one-part object (multi-colour parts keep theirs).
         if (sel.parts.size == 1) {
             val f = sel.parts[0].filament
@@ -238,3 +241,25 @@ fun FilamentsPanel(vm: AppViewModel, plate: Plate) {
 
 /** Box slot 0-3 → "1A".."1D", 4-7 → "2A".. */
 private fun slotName(i: Int) = "${i / 4 + 1}${'A' + i % 4}"
+
+/** Fill plate: as many copies as fit, or a set number. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FillPanel(vm: AppViewModel, sel: PlacedObject, enabled: Boolean) {
+    val s = LocalLcars.current
+    var copies by remember(sel.id) { mutableStateOf(4) }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, s.accent, RoundedCornerShape(12.dp)).padding(8.dp)
+    ) {
+        LcarsLabel("Fill plate", color = s.accent, size = 14.sp, bold = true)
+        FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LcarsButton("Fill the bed", color = s.accent, height = 34.dp, enabled = enabled) { vm.fillPlate(sel.id) }
+            LcarsButton("−", color = s.nav[1], height = 34.dp, enabled = enabled && copies > 1, centred = true, textSize = 24.sp) { copies-- }
+            LcarsLabel("$copies", color = s.text, size = 20.sp, bold = true, modifier = Modifier.widthIn(min = 32.dp).padding(top = 4.dp))
+            LcarsButton("+", color = s.nav[1], height = 34.dp, enabled = enabled && copies < Arrange.MAX_COPIES, centred = true, textSize = 24.sp) { copies++ }
+            LcarsButton("Replicate ×$copies", color = s.nav[1], height = 34.dp, enabled = enabled) { vm.fillPlate(sel.id, copies) }
+        }
+        LcarsLabel("Fill the bed with copies of the selected object, or choose how many you want on the plate and tap Replicate. Spaced like Arrange all; other objects are re-arranged to make room.",
+            color = s.hint, size = 11.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
+    }
+}

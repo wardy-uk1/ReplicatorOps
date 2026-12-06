@@ -1455,6 +1455,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Chirp.confirm()
     }
 
+    /** Fills the bed with copies of an object ([count] = how many in total, or null for as many as fit). */
+    fun fillPlate(id: Int, count: Int? = null) {
+        val plate = currentPlate() ?: return
+        val src = plate.objects.firstOrNull { it.id == id } ?: return
+        viewModelScope.launch {
+            val laid = withContext(Dispatchers.Default) { Arrange.fill(plate.objects, src, count) }
+            val before = plate.objects.size
+            val added = laid.size - before
+            setObjects(laid)
+            val have = added + 1
+            when {
+                count != null && have < count -> { say("Only $have fit on the bed"); Chirp.deny() }
+                added <= 0 -> { say("No room for another copy"); Chirp.deny() }
+                else -> { say("${src.name}: $have on the plate"); Chirp.confirm() }
+            }
+        }
+    }
+
     fun deleteObject(id: Int) {
         val plate = currentPlate() ?: return
         if (plate.objects.size <= 1) { say("That's the last object on the plate"); Chirp.deny(); return }
