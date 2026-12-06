@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.17
+## 2.2.0-beta.17 · Stardate 202606.12
 - Removed the custom filament colour option and the spool-colour preview from the Slicer. The 3D preview is back to a single colour, and filaments come from the Box slots as before
 
 ## 2.2.0-beta.16 · Stardate 202606.12
