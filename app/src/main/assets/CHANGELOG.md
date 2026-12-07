@@ -4,6 +4,10 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.4.0
+- Slicer: Auto orient: tap an object, then Auto orient to turn it to the best way up for printing, balancing less support, a good flat base on the bed and less height (a standing lid gets laid flat)
+- Slicer: Lay on face: tap Lay on face, then tap the face of the model in the 3D view that should sit on the bed
+
 ## 2.3.0 · Stardate 202606.12
 - Slicer: Fill plate: tap an object, then "Fill the bed" for as many copies as fit, or pick how many with − and + and tap "Replicate ×N" (it tells you if they won't all fit). Copies are spaced like Arrange all
 

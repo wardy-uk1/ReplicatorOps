@@ -114,6 +114,48 @@ class MeshRenderer(private val tris: FloatArray) {
         canvas.drawVertices(Canvas.VertexMode.TRIANGLES, vi, verts, 0, null, 0, colors, 0, null, 0, 0, Paint())
     }
 
+    /** A tapped triangle: its index in the plate and its normal (unit, facing the viewer). */
+    class Pick(val index: Int, val nx: Float, val ny: Float, val nz: Float)
+
+    /** The triangle under screen point ([sx], [sy]) with the same camera as [draw], or null. */
+    fun pick(sx: Float, sy: Float, w: Int, h: Int, turn: Float, tilt: Float, zoom: Float): Pick? {
+        val scale = min(w, h) * 0.46f / radius * zoom
+        val ct = cos(turn); val st = sin(turn)
+        val cT = cos(tilt); val sT = sin(tilt)
+        val ox = w / 2f; val oy = h / 2f
+        val midZ = maxZ / 2
+        fun px(x: Float, y: Float) = ox + ((x - cx) * ct - (y - cy) * st) * scale
+        fun py(x: Float, y: Float, z: Float) = oy - (((x - cx) * st + (y - cy) * ct) * cT + (z - midZ) * sT) * scale
+        var best = -1; var bestDepth = Float.MAX_VALUE
+        for (t in 0 until count) {
+            val b = t * 9
+            val ax = px(tris[b], tris[b + 1]); val ay = py(tris[b], tris[b + 1], tris[b + 2])
+            val bx = px(tris[b + 3], tris[b + 4]); val by = py(tris[b + 3], tris[b + 4], tris[b + 5])
+            val qx = px(tris[b + 6], tris[b + 7]); val qy = py(tris[b + 6], tris[b + 7], tris[b + 8])
+            val d1 = (sx - bx) * (ay - by) - (ax - bx) * (sy - by)
+            val d2 = (sx - qx) * (by - qy) - (bx - qx) * (sy - qy)
+            val d3 = (sx - ax) * (qy - ay) - (qx - ax) * (sy - ay)
+            val neg = d1 < 0 || d2 < 0 || d3 < 0
+            val pos = d1 > 0 || d2 > 0 || d3 > 0
+            if (neg && pos) continue
+            val mx = (tris[b] + tris[b + 3] + tris[b + 6]) / 3 - cx
+            val my = (tris[b + 1] + tris[b + 4] + tris[b + 7]) / 3 - cy
+            val mz = (tris[b + 2] + tris[b + 5] + tris[b + 8]) / 3 - midZ
+            val depth = (mx * st + my * ct) * sT - mz * cT
+            if (depth < bestDepth) { bestDepth = depth; best = t }
+        }
+        if (best < 0) return null
+        val b = best * 9
+        val ux = tris[b + 3] - tris[b]; val uy = tris[b + 4] - tris[b + 1]; val uz = tris[b + 5] - tris[b + 2]
+        val vx = tris[b + 6] - tris[b]; val vy = tris[b + 7] - tris[b + 1]; val vz = tris[b + 8] - tris[b + 2]
+        var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx
+        val len = sqrt(nx * nx + ny * ny + nz * nz).takeIf { it > 0f } ?: return null
+        nx /= len; ny /= len; nz /= len
+        // Towards the viewer is (-st·sT, -ct·sT, cT): flip so the tapped side faces us.
+        if (-st * sT * nx - ct * sT * ny + cT * nz < 0) { nx = -nx; ny = -ny; nz = -nz }
+        return Pick(best, nx, ny, nz)
+    }
+
     private fun drawBed(canvas: Canvas, px: (Float, Float) -> Float, py: (Float, Float, Float) -> Float) {
         // The Q2C bed is 270 mm square; the model is centred on it, as the slicer does.
         val half = 135f

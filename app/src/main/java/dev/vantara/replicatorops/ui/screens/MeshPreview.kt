@@ -46,7 +46,11 @@ import dev.vantara.replicatorops.ui.lcars.LocalLcars
  * loaded it shows a flashing LCARS status ("Awaiting pattern").
  */
 @Composable
-fun MeshPreview(plate: Plate?, status: String?, busyStatus: Boolean, modifier: Modifier = Modifier) {
+fun MeshPreview(
+    plate: Plate?, status: String?, busyStatus: Boolean, modifier: Modifier = Modifier,
+    /** When set, a tap picks the face under the finger (for "Lay on face"). */
+    onPick: ((MeshRenderer.Pick) -> Unit)? = null,
+) {
     val s = LocalLcars.current
     val renderer = remember(plate) { plate?.let { MeshRenderer(it.triangles) } }
     // A new plate starts framed.
@@ -80,8 +84,17 @@ fun MeshPreview(plate: Plate?, status: String?, busyStatus: Boolean, modifier: M
                             zoom = (zoom * gestureZoom).coerceIn(0.3f, 8f)
                         }
                     }
-                    .pointerInput(renderer) {
-                        detectTapGestures(onDoubleTap = { turn = -0.6f; tilt = 0.95f; zoom = 1f })
+                    .pointerInput(renderer, onPick) {
+                        detectTapGestures(
+                            onDoubleTap = { turn = -0.6f; tilt = 0.95f; zoom = 1f },
+                            onTap = { at ->
+                                onPick?.let { pickFn ->
+                                    // Tap position → bitmap pixels (the image is stretched to fill).
+                                    val bx = at.x * bw / size.width; val by = at.y * bh / size.height
+                                    renderer.pick(bx, by, bw, bh, turn, tilt, zoom)?.let(pickFn)
+                                }
+                            },
+                        )
                     },
             )
         }
