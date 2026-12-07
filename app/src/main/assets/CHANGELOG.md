@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.22
+## 2.2.0-beta.22 · Stardate 202607.12
 - Filament check (when you start a print): new Sync Box button, so filament 1 comes from slot 1, filament 2 from slot 2 and so on, like QIDI Studio
 
 ## 2.2.0-beta.21 · Stardate 202607.12
