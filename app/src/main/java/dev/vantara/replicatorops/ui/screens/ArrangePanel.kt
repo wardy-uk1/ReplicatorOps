@@ -213,6 +213,14 @@ fun FilamentsPanel(vm: AppViewModel, plate: Plate) {
     val box = p.box
     LaunchedEffect(plate, box?.slots) { vm.suggestSlots(plate) }
     val needs = vm.filamentNeeds(plate)
+    if (box != null) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            LcarsButton("Sync Box", color = s.accent, height = 34.dp) { vm.syncBox() }
+            Spacer(Modifier.width(10.dp))
+            LcarsLabel("Use the Box's filaments: 1A is filament 1, 1B is 2 …, with their temperatures.",
+                color = s.hint, size = 11.sp, maxLines = 2, modifier = Modifier.weight(1f))
+        }
+    }
     for (n in needs) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             FilamentDot(n.tool + 1, filamentColour(plate, n.tool), selected = false) {}

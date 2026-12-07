@@ -4,6 +4,10 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.21
+- Slicer: Sync Box, as in QIDI Studio: the QIDI Box slots become the model's filaments (1A is filament 1, 1B is 2 …) with their type and colour, each filament is fed from its own slot, and the temperatures follow the filament type (e.g. PETG temperatures if 1A is PETG)
+- Sync Box also runs by itself when you load a model
+
 ## 2.2.0-beta.20 · Stardate 202607.12
 - Fixed: a file sent again under the same name kept showing its old picture (the app reused the saved copy). Files now always show the newest picture
 

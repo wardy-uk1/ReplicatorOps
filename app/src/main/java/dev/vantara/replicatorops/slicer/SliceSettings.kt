@@ -295,3 +295,30 @@ private val Q2C_END = listOf(
     "M104 S0",
     "PRINT_END",
 )
+
+/** Starting temperatures, flow and fan for each filament family. */
+class FilamentPreset(val name: String, val nozzle: Int, val bed: Int, val flow: Double, val fan: Int) {
+    fun applyTo(s: SliceSettings) = s.copy(
+        filament = name, nozzleTemp = nozzle, firstLayerNozzleTemp = nozzle, bedTemp = bed,
+        firstLayerBedTemp = bed, maxFlow = flow, fan = fan,
+    )
+}
+
+object FilamentPresets {
+    val ALL = listOf(
+        FilamentPreset("PLA", 220, 60, 21.0, 100),
+        FilamentPreset("PETG", 250, 80, 12.0, 40),
+        FilamentPreset("ABS", 260, 100, 18.0, 20),
+        FilamentPreset("ASA", 260, 100, 18.0, 20),
+        FilamentPreset("TPU", 230, 50, 3.6, 100),
+    )
+
+    /** Family of a Box material name ("PLA Silk" → "PLA", "PETG-CF" → "PETG-CF"). */
+    fun family(material: String): String = material.trim().substringBefore(' ').uppercase().ifEmpty { "PLA" }
+
+    /** The preset for a material, by its family ("PLA-CF" uses PLA's). */
+    fun forType(material: String): FilamentPreset? {
+        val f = family(material)
+        return ALL.firstOrNull { f == it.name } ?: ALL.firstOrNull { f.startsWith(it.name + "-") }
+    }
+}

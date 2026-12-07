@@ -43,6 +43,8 @@ import dev.vantara.replicatorops.slicer.Geometry
 import dev.vantara.replicatorops.slicer.Part
 import dev.vantara.replicatorops.slicer.PlacedObject
 import dev.vantara.replicatorops.slicer.Plate
+import dev.vantara.replicatorops.slicer.FilamentPresets
+import dev.vantara.replicatorops.slicer.Filament
 import dev.vantara.replicatorops.slicer.ModelAdvisor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1318,6 +1320,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _sliceSettings.value = SliceSettings.fromProject(model.projectSettings)
                     _adviceDone.value = emptySet()
                     engine.open(model, 0)
+                    syncBox(quiet = true)
                 }
                 .onFailure { e -> Chirp.deny(); say(e.message ?: "Couldn't read that model") }
         }
@@ -1332,6 +1335,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             else -> null
         } ?: return
         engine.open(model, index)
+        syncBox(quiet = true)
     }
 
     /** Back to the 3MF's own settings (or the Q2C defaults for an STL). */
@@ -1602,6 +1606,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun chooseSlot(tool: Int, slot: Int) { _slotChoice.update { it + (tool to slot) } }
+
+    /**
+     * Sync Box, as QIDI Studio does: the Box slots become the plate's filaments (1A = filament
+     * 1, 1B = 2 …) with their type and colour, each filament is fed from its own slot, and the
+     * temperatures follow the first filament's type. [quiet] = done on load, with no message
+     * if there's no Box.
+     */
+    fun syncBox(quiet: Boolean = false) {
+        val engine = slicer ?: return
+        val plate = currentPlate() ?: return
+        val box = printer.value.box
+        val slots = box?.slots.orEmpty().filter { it.loaded && !it.material.isNullOrBlank() }
+        if (slots.isEmpty()) { if (!quiet) { say("No loaded QIDI Box slots to sync"); Chirp.deny() }; return }
+        val count = maxOf(plate.filaments.size, (box?.slots?.size ?: 0))
+        val filaments = (0 until count).map { i ->
+            box?.slots?.getOrNull(i)?.takeIf { it.loaded && !it.material.isNullOrBlank() }
+                ?.let { Filament(FilamentPresets.family(it.material!!), it.color) }
+                ?: plate.filaments.getOrNull(i) ?: plate.filaments.first()
+        }
+        val synced = Plate(plate.number, plate.name, plate.objects, plate.thumbnail, filaments)
+        engine.replacePlate(synced)
+        val used = synced.usedFilaments
+        slotChoiceFor = synced
+        _slotChoice.value = used.filter { box?.slots?.getOrNull(it)?.loaded == true }.associateWith { it }
+        used.firstOrNull()?.let { filaments.getOrNull(it) }?.let { f ->
+            FilamentPresets.forType(f.type)?.let { p -> _sliceSettings.update { s -> p.applyTo(s) } }
+        }
+        if (!quiet) {
+            say("Synced with the Box: " + used.joinToString(", ") { t -> "${slotNameOf(t)} ${filaments.getOrNull(t)?.type ?: ""}".trim() })
+            Chirp.confirm()
+        }
+    }
+
+    private fun slotNameOf(i: Int) = "${i / 4 + 1}${'A' + i % 4}"
 
     // ---- Layer preview (sliced file) and live print view (file being printed) ----------
 
