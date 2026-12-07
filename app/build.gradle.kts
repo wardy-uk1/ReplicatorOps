@@ -25,8 +25,8 @@ android {
         applicationId = "dev.vantara.replicatorops"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2218
-        versionName = "2.2.0-beta.18"
+        versionCode = 2219
+        versionName = "2.2.0-beta.19"
     }
 
     // Two editions: the normal app, and a Beta that installs alongside it with the

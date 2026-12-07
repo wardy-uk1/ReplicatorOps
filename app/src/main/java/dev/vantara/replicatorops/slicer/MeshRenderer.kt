@@ -69,8 +69,12 @@ class MeshRenderer(private val tris: FloatArray) {
      * Renders into [canvas] of [w]×[h] px. [zoom] 1 = fitted to the model.
      * [base] is the model colour; the bed is drawn under it.
      */
-    fun draw(canvas: Canvas, w: Int, h: Int, turn: Float, tilt: Float, zoom: Float, base: Int, showBed: Boolean = true) {
-        canvas.drawColor(Color.BLACK)
+    fun draw(
+        canvas: Canvas, w: Int, h: Int, turn: Float, tilt: Float, zoom: Float, base: Int, showBed: Boolean = true,
+        /** Background; transparent for thumbnails so the printer and Files cards show just the model. */
+        background: Int = Color.BLACK,
+    ) {
+        canvas.drawColor(background, android.graphics.PorterDuff.Mode.SRC)
         val scale = min(w, h) * 0.46f / radius * zoom
         val ct = cos(turn); val st = sin(turn)
         val cT = cos(tilt); val sT = sin(tilt)
@@ -178,7 +182,7 @@ class MeshRenderer(private val tris: FloatArray) {
     /** Square PNG thumbnail (base64) for the printer's screen. */
     fun thumbnailBase64(px: Int, base: Int = 0xFFFFCC66.toInt()): String {
         val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        draw(Canvas(bmp), px, px, -0.6f, 0.95f, 1.05f, base, showBed = false)
+        draw(Canvas(bmp), px, px, -0.6f, 0.95f, 1.05f, base, showBed = false, background = Color.TRANSPARENT)
         val out = ByteArrayOutputStream()
         bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
         bmp.recycle()
