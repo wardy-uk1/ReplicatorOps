@@ -565,7 +565,9 @@ class MoonrakerClient(
             ?.maxByOrNull { it.d("width") ?: 0.0 }
             ?.s("relative_path")
         val dir = path.substringBeforeLast('/', "")
-        val thumbUrl = thumb?.let { ep.gcodeFileUrl(if (dir.isEmpty()) it else "$dir/$it") }
+        // The file's time on the end: a file sent again under the same name gets a new picture, not the cached one.
+        val version = m.d("modified")?.toLong()?.let { "?v=$it" }.orEmpty()
+        val thumbUrl = thumb?.let { ep.gcodeFileUrl(if (dir.isEmpty()) it else "$dir/$it") + version }
         val types = m.s("filament_type")?.split(';')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val colours = when (val c = m["filament_colors"]) {
             is JsonArray -> c.map { (it as? JsonPrimitive)?.contentOrNull?.let(::parseColor) }
