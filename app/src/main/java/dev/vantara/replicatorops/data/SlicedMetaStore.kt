@@ -27,13 +27,14 @@ class SlicedMetaStore(private val dir: File) {
     fun save(path: String, meta: FileMeta): FileMeta? = runCatching {
         dir.mkdirs()
         val k = key(path)
-        val png = File(dir, "$k.png")
+        // A new name each time, so the picture of a file sent again isn't the cached old one.
+        dir.listFiles { f -> f.name.startsWith(k) && f.name.endsWith(".png") }?.forEach { it.delete() }
+        val png = File(dir, "$k-${System.currentTimeMillis()}.png")
         val thumb = meta.thumbnailUrl?.takeIf { it.startsWith("file://") }?.let { File(it.removePrefix("file://")) }
         val saved = if (thumb != null && thumb.exists()) {
             thumb.copyTo(png, overwrite = true)
             meta.copy(thumbnailUrl = "file://" + png.absolutePath)
         } else {
-            png.delete()
             meta
         }
         File(dir, "$k.json").writeText(buildJsonObject {

@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.4.2
+- Fixed: a file sent again under the same name kept showing its old picture (the app reused the saved copy). Files now always show the newest picture
+
 ## 2.4.1 · Stardate 202607.12
 - Pictures of phone-sliced files no longer sit in a black square: the background is now see-through, like QIDI Studio's, on the printer's screen and in Files
 
