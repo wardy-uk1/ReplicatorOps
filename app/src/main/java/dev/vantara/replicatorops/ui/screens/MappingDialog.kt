@@ -71,6 +71,16 @@ fun MappingDialog(vm: AppViewModel, file: GcodeFile, meta: FileMeta?, onDismiss:
                     "Choose the slot or spool for each filament. Any filament can be used, even a different type or colour from the file.",
                     color = s.hint, size = 13.sp, maxLines = 3,
                 )
+                // Sync Box, as in QIDI Studio: filament 1 from slot 1, 2 from 2 … (empty slots keep their pick).
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LcarsButton("Sync Box", color = s.accent2, height = 32.dp) {
+                        Chirp.tap()
+                        map = map + needs.filter { n -> box.slots.getOrNull(n.tool)?.loaded == true }.associate { it.tool to it.tool }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    LcarsLabel("Filament 1 from slot 1, 2 from slot 2 …", color = s.hint, size = 11.sp, maxLines = 2, modifier = Modifier.weight(1f))
+                }
                 needs.forEach { n ->
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
