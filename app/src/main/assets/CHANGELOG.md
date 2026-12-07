@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.20
+## 2.2.0-beta.20 · Stardate 202607.12
 - Fixed: a file sent again under the same name kept showing its old picture (the app reused the saved copy). Files now always show the newest picture
 
 ## 2.2.0-beta.19 · Stardate 202607.12
