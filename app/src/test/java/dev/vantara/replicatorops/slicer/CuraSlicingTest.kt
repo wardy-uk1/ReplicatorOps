@@ -165,6 +165,27 @@ class CuraSlicingTest {
         assertEquals(60f, b[2] - b[0], 0.01f)
     }
 
+    @Test fun autoOrientLaysPlatesFlatAndCapsDown() {
+        // A 100 × 3 × 80 mm lid standing on its edge should be laid flat.
+        val lid = box(listOf(floatArrayOf(0f, 0f, 0f, 100f, 3f, 80f)))
+        val d = Orient.best(lid)
+        assertTrue(d.joinToString(), kotlin.math.abs(d[1]) > 0.99)
+        val flat = Orient.layOn(lid, d)
+        val zs = (2 until flat.size step 3).map { flat[it] }
+        assertEquals(0f, zs.min(), 0.001f)
+        assertEquals(3f, zs.max(), 0.01f)
+        // A mushroom (thin stem, wide cap on top) should be flipped onto its cap.
+        val mush = box(listOf(floatArrayOf(0f, 0f, 0f, 10f, 10f, 30f), floatArrayOf(-20f, -20f, 30f, 30f, 30f, 35f)))
+        val m = Orient.best(mush)
+        assertTrue(m.joinToString(), m[2] > 0.99)
+        // Already the best way up: nothing to do.
+        val brick = box(listOf(floatArrayOf(0f, 0f, 0f, 60f, 40f, 10f)))
+        assertTrue(Orient.alreadyDown(Orient.best(brick)))
+        // Lay on a chosen face: the 60 × 10 side.
+        val side = Orient.layOn(brick, doubleArrayOf(0.0, -1.0, 0.0))
+        assertEquals(40f, (2 until side.size step 3).maxOf { side[it] }, 0.01f)
+    }
+
     private fun box(boxes: List<FloatArray>): FloatArray {
         val tri = ArrayList<Float>()
         for ((x0, y0, z0, x1, y1, z1) in boxes.map { listOf(it[0], it[1], it[2], it[3], it[4], it[5]) }) {

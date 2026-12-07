@@ -30,6 +30,8 @@ import dev.vantara.replicatorops.data.PrinterAlert
 import dev.vantara.replicatorops.slicer.ModelReader
 import dev.vantara.replicatorops.slicer.SliceSettings
 import dev.vantara.replicatorops.slicer.QidiPackage
+import dev.vantara.replicatorops.slicer.MeshRenderer
+import dev.vantara.replicatorops.slicer.Orient
 import dev.vantara.replicatorops.slicer.SliceState
 import dev.vantara.replicatorops.slicer.SlicerEngine
 import dev.vantara.replicatorops.slicer.Calibration
@@ -1411,6 +1413,67 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _meshWorking.value = null
             if (objects == null) { Chirp.deny(); say("Couldn't change the model"); return@launch }
             setObjects(objects.map { Arrange.keepOnBed(it) })
+        }
+    }
+
+    // ---- Orientation ---------------------------------------------------------------
+
+    /** Turns one object to its best way up for printing (balanced: support, base, height). */
+    fun autoOrient(id: Int) {
+        val plate = currentPlate() ?: return
+        val o = plate.objects.firstOrNull { it.id == id } ?: return
+        _meshWorking.value = "Finding the best way up"
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                runCatching {
+                    val down = Orient.best(Geometry.concat(o.parts.map { it.triangles }))
+                    if (Orient.alreadyDown(down)) null else reshape(o) { Orient.layOn(it, down) }
+                }
+            }
+            _meshWorking.value = null
+            result.onFailure { Chirp.deny(); say("Couldn't turn the model") }
+            result.onSuccess { turned ->
+                if (turned == null) { say("${o.name} is already the best way up"); Chirp.confirm(); return@onSuccess }
+                val now = currentPlate() ?: return@onSuccess
+                setObjects(now.objects.map { if (it.id == id) Arrange.keepOnBed(turned) else it })
+                say("${o.name} turned to print with less support"); Chirp.confirm()
+            }
+        }
+    }
+
+    private val _layFaceMode = MutableStateFlow(false)
+    /** On while waiting for a tap on the face that should go down on the bed. */
+    val layFaceMode: StateFlow<Boolean> = _layFaceMode.asStateFlow()
+
+    fun setLayFaceMode(on: Boolean) { _layFaceMode.value = on }
+
+    /** Lays the tapped face of an object flat on the bed. */
+    fun layOnFace(pick: MeshRenderer.Pick) {
+        val plate = currentPlate() ?: return
+        // Which object (and how it's turned and sized) owns the tapped triangle.
+        var start = 0
+        val o = plate.objects.firstOrNull { ob ->
+            val n = ob.parts.sumOf { it.triangles.size / 9 }
+            (pick.index < start + n).also { if (!it) start += n }
+        } ?: return
+        // World normal → the object's own axes: undo the turn, then the size (normals scale inversely).
+        val r = Math.toRadians(o.rotation.toDouble())
+        val c = Math.cos(r); val sn = Math.sin(r)
+        val wx = pick.nx.toDouble(); val wy = pick.ny.toDouble(); val wz = pick.nz.toDouble()
+        val lx = (c * wx + sn * wy) * o.scale * o.sx
+        val ly = (-sn * wx + c * wy) * o.scale * o.sy
+        val lz = wz * o.scale * o.sz
+        _layFaceMode.value = false
+        val down = doubleArrayOf(lx, ly, lz)
+        if (Orient.alreadyDown(down)) { say("That face is already on the bed"); Chirp.confirm(); return }
+        _meshWorking.value = "Laying it on that face"
+        viewModelScope.launch {
+            val turned = withContext(Dispatchers.Default) { runCatching { reshape(o) { Orient.layOn(it, down) } }.getOrNull() }
+            _meshWorking.value = null
+            if (turned == null) { Chirp.deny(); say("Couldn't turn the model"); return@launch }
+            val now = currentPlate() ?: return@launch
+            setObjects(now.objects.map { if (it.id == o.id) Arrange.keepOnBed(turned) else it })
+            Chirp.confirm()
         }
     }
 

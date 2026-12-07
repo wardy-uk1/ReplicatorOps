@@ -97,10 +97,14 @@ fun SlicerScreen(vm: AppViewModel) {
             else -> (if (model == null) "Awaiting pattern" else null) to false
         }
 
+        val laying by vm.layFaceMode.collectAsState()
+
         @Composable
         fun Preview(mod: Modifier) {
-            Box(mod.clip(RoundedCornerShape(14.dp)).border(2.dp, s.frameAlt, RoundedCornerShape(14.dp))) {
-                MeshPreview(model?.second, status, busyStatus, Modifier.fillMaxSize())
+            Box(mod.clip(RoundedCornerShape(14.dp)).border(2.dp, if (laying) s.accent else s.frameAlt, RoundedCornerShape(14.dp))) {
+                MeshPreview(model?.second, status, busyStatus, Modifier.fillMaxSize(), onPick = if (laying && !busy) vm::layOnFace else null)
+                if (laying) LcarsLabel("Tap the face to put on the bed", color = s.accent, size = 14.sp, bold = true,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
             }
         }
 

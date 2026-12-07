@@ -162,6 +162,7 @@ fun ArrangePanel(vm: AppViewModel, plate: Plate, enabled: Boolean) {
             LcarsButton("Copy", color = s.accent, height = 34.dp, enabled = enabled) { vm.copyObject(sel.id) }
             LcarsButton("Remove", color = s.alert, height = 34.dp, enabled = enabled && plate.objects.size > 1) { vm.deleteObject(sel.id); selected = null }
         }
+        OrientRow(vm, sel, enabled)
         ResizePanel(vm, sel, enabled)
         FillPanel(vm, sel, enabled)
         // Filament for a one-part object (multi-colour parts keep theirs).
@@ -331,4 +332,23 @@ private fun FillPanel(vm: AppViewModel, sel: PlacedObject, enabled: Boolean) {
         LcarsLabel("Fill the bed with copies of the selected object, or choose how many you want on the plate and tap Replicate. Spaced like Arrange all; other objects are re-arranged to make room.",
             color = s.hint, size = 11.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
     }
+}
+
+/** Auto orient (best way up) and Lay on face (tap the face that goes on the bed). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OrientRow(vm: AppViewModel, sel: PlacedObject, enabled: Boolean) {
+    val s = LocalLcars.current
+    val laying by vm.layFaceMode.collectAsState()
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LcarsButton("Auto orient", color = s.accent2, height = 34.dp, enabled = enabled) { vm.setLayFaceMode(false); vm.autoOrient(sel.id) }
+        LcarsButton(if (laying) "Cancel lay on face" else "Lay on face", color = if (laying) s.alert else s.accent2, height = 34.dp, enabled = enabled) {
+            vm.setLayFaceMode(!laying)
+        }
+    }
+    LcarsLabel(
+        if (laying) "Tap the face of the model in the 3D view that should sit on the bed."
+        else "Auto orient turns it to print with the least support, a good flat base and less height.",
+        color = if (laying) s.accent else s.hint, size = 11.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp),
+    )
 }
