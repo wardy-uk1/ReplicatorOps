@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.4.1
+- Pictures of phone-sliced files no longer sit in a black square: the background is now see-through, like QIDI Studio's, on the printer's screen and in Files
+
 ## 2.4.0 · Stardate 202607.12
 - Slicer: Auto orient: tap an object, then Auto orient to turn it to the best way up for printing, balancing less support, a good flat base on the bed and less height (a standing lid gets laid flat)
 - Slicer: Lay on face: tap Lay on face, then tap the face of the model in the 3D view that should sit on the bed
