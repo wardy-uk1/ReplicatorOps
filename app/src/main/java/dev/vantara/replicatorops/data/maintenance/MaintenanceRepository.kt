@@ -25,20 +25,11 @@ class MaintenanceRepository(context: Context) {
     }
 
     /**
-     * Rebuild the durable meter from Moonraker's complete job history. Replacing rather than
-     * incrementing makes repeated syncs idempotent and prevents double-counting.
+     * Merge the current Moonraker history window. This is incremental and idempotent: jobs
+     * already counted remain remembered even after Moonraker rotates them out of its history.
      */
     fun reconcileHistory(printerId: Long, jobs: List<HistoryJob>, syncedAtEpochMs: Long = System.currentTimeMillis()) {
-        val seconds = jobs.asSequence()
-            .filter { it.status.lowercase() != "in_progress" && it.status.lowercase() != "printing" }
-            .filter { it.startTime > 0.0 && it.printDuration > 0.0 }
-            .distinctBy { jobKey(it) }
-            .sumOf { it.printDuration }
-        val old = load(printerId)
-        save(printerId, old.copy(
-            accumulatedPrintSeconds = seconds,
-            lastHistorySyncEpochMs = syncedAtEpochMs,
-        ))
+        save(printerId, mergeMaintenanceHistory(load(printerId), jobs, syncedAtEpochMs))
     }
 
     /** Live Klipper print_duration is elapsed active-print time; paused time is not added. */
@@ -78,8 +69,6 @@ class MaintenanceRepository(context: Context) {
     }
 
     private fun key(printerId: Long) = "printer_$printerId"
-    private fun jobKey(job: HistoryJob) =
-        "${job.filename.lowercase()}@${job.startTime}@${job.printDuration}"
 }
 
 val PrinterMaintenanceData.totalPrintSeconds: Double
