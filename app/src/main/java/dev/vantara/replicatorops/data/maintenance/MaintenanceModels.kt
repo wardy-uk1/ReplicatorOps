@@ -55,7 +55,7 @@ data class MaintenanceTaskStatus(
 )
 
 fun PrinterMaintenanceData.statuses(): List<MaintenanceTaskStatus> {
-    val hours = accumulatedPrintSeconds / 3600.0
+    val hours = totalPrintSeconds / 3600.0
     return tasks.filter { it.enabled }.map { task ->
         val last = records.filter { it.taskId == task.id }.maxOfOrNull { it.completedAtHours } ?: 0.0
         val due = last + task.intervalHours
