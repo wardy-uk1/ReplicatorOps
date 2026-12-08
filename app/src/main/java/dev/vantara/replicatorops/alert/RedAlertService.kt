@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import dev.vantara.replicatorops.MainActivity
 import dev.vantara.replicatorops.R
 import dev.vantara.replicatorops.data.MoonrakerClient
+import dev.vantara.replicatorops.data.maintenance.MaintenanceRepository
 import dev.vantara.replicatorops.data.PrinterState
 import dev.vantara.replicatorops.data.NotificationIcon
 import dev.vantara.replicatorops.data.Prefs
@@ -51,6 +52,8 @@ class RedAlertService : Service() {
     private val client = MoonrakerClient(scope, http)
     private var host = ""
     private val queue by lazy { ReplicationQueue.get(this) }
+    private val maintenanceRepository by lazy { MaintenanceRepository(this) }
+    private val maintenanceNotifications by lazy { MaintenanceNotifications(this) }
     private var lastWatch: Watch? = null
     private var watching = false
 
@@ -96,7 +99,36 @@ class RedAlertService : Service() {
             scope.launch {
                 var prev: PrinterState? = null
                 var layerShotTaken = false
+                var maintenanceSynced = false
+                var maintenanceWasBusy = false
                 client.state.collect { now ->
+                    val printerId = Prefs(this@RedAlertService).activeId
+                    if (now.ready && !maintenanceSynced) {
+                        maintenanceSynced = true
+                        scope.launch {
+                            runCatching { client.history(null) }.onSuccess { jobs ->
+                                maintenanceRepository.reconcileHistory(printerId, jobs)
+                                val latest = client.state.value
+                                if (latest.isBusy) maintenanceRepository.updateLiveJob(printerId, latest.filename, latest.printDuration)
+                                else maintenanceRepository.clearLiveJob(printerId)
+                                maintenanceNotifications.update(printerId, maintenanceRepository.load(printerId))
+                            }
+                        }
+                    }
+                    if (now.isBusy && !now.filename.isNullOrBlank()) {
+                        maintenanceWasBusy = true
+                        maintenanceRepository.updateLiveJob(printerId, now.filename, now.printDuration)
+                        maintenanceNotifications.update(printerId, maintenanceRepository.load(printerId))
+                    } else if (maintenanceWasBusy && now.printState in setOf("complete", "cancelled", "error")) {
+                        maintenanceWasBusy = false
+                        scope.launch {
+                            runCatching { client.history(null) }.onSuccess { jobs ->
+                                maintenanceRepository.reconcileHistory(printerId, jobs)
+                                maintenanceRepository.clearLiveJob(printerId)
+                                maintenanceNotifications.update(printerId, maintenanceRepository.load(printerId))
+                            }
+                        }
+                    }
                     RedAlerts.transition(prev, now)?.let { alert ->
                         val next = queue.items.value.firstOrNull()
                         if (now.printState == "complete" && next != null) {
