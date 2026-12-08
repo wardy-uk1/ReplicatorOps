@@ -1,5 +1,6 @@
 package dev.vantara.replicatorops.data.maintenance
 
+import dev.vantara.replicatorops.data.HistoryJob
 import kotlinx.serialization.Serializable
 
 /** User-editable maintenance interval. Intervals are guidance, not manufacturer service instructions. */
@@ -32,6 +33,8 @@ data class PrinterMaintenanceData(
     val records: List<MaintenanceRecord> = emptyList(),
     val activeJobKey: String? = null,
     val activeJobSeconds: Double = 0.0,
+    /** Fingerprints already included in the durable meter, retained across rolling history windows. */
+    val processedHistoryKeys: Set<String> = emptySet(),
 )
 
 fun defaultMaintenanceTasks() = listOf(
@@ -53,6 +56,41 @@ data class MaintenanceTaskStatus(
     val remainingHours: Double,
     val state: MaintenanceDueState,
 )
+
+/**
+ * Merge a Moonraker history window incrementally. A rolling/capped history response must never
+ * replace the lifetime meter with a smaller partial sum. Fingerprints make overlapping pages
+ * idempotent, including when old jobs fall out of Moonraker's retained history window.
+ */
+fun mergeMaintenanceHistory(old: PrinterMaintenanceData, jobs: List<HistoryJob>, syncedAtEpochMs: Long): PrinterMaintenanceData {
+    val eligible = jobs.filter {
+        it.status.lowercase() !in setOf("in_progress", "printing") &&
+            it.startTime > 0.0 && it.printDuration > 0.0
+    }
+    val unique = eligible.distinctBy(::maintenanceHistoryKey)
+    val incomingKeys = unique.map(::maintenanceHistoryKey).toSet()
+
+    // Backward-compatible migration: existing installations may already have a non-zero
+    // accumulated meter but no fingerprint set. Seed fingerprints without adding that history twice.
+    if (old.processedHistoryKeys.isEmpty() && old.accumulatedPrintSeconds > 0.0) {
+        val historyTotal = unique.sumOf { it.printDuration }
+        return old.copy(
+            accumulatedPrintSeconds = maxOf(old.accumulatedPrintSeconds, historyTotal),
+            processedHistoryKeys = incomingKeys,
+            lastHistorySyncEpochMs = syncedAtEpochMs,
+        )
+    }
+
+    val unseen = unique.filter { maintenanceHistoryKey(it) !in old.processedHistoryKeys }
+    return old.copy(
+        accumulatedPrintSeconds = old.accumulatedPrintSeconds + unseen.sumOf { it.printDuration },
+        processedHistoryKeys = old.processedHistoryKeys + incomingKeys,
+        lastHistorySyncEpochMs = syncedAtEpochMs,
+    )
+}
+
+private fun maintenanceHistoryKey(job: HistoryJob) =
+    "${job.filename.lowercase()}@${job.startTime}@${job.printDuration}"
 
 fun PrinterMaintenanceData.statuses(): List<MaintenanceTaskStatus> {
     val hours = totalPrintSeconds / 3600.0
