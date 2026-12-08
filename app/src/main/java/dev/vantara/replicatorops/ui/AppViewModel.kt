@@ -415,7 +415,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             printer.map { it.connection == Connection.CONNECTED }.distinctUntilChanged().collect { online ->
                 if (online) {
                     runCatching { client.history(null) }.onSuccess { jobs ->
-                        maintenanceRepo.reconcileHistory(prefs.activeId, jobs)
+                        val id = prefs.activeId
+                        maintenanceRepo.reconcileHistory(id, jobs)
+                        val current = printer.value
+                        if (current.isBusy) maintenanceRepo.updateLiveJob(id, current.filename, current.printDuration)
+                        else maintenanceRepo.clearLiveJob(id)
                         refreshMaintenanceState()
                     }
                     refreshFiles(quiet = true)
