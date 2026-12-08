@@ -33,7 +33,14 @@ jobs:
           v=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.ref }}" = "refs/heads/beta" ]; then
+          # For pull requests, select the flavor from the target branch rather than
+          # github.ref (which is refs/pull/<n>/merge for every PR).
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            target_branch="${{ github.base_ref }}"
+          else
+            target_branch="${{ github.ref_name }}"
+          fi
+          if [ "$target_branch" = "beta" ]; then
             echo "channel=beta" >> "$GITHUB_OUTPUT"; echo "flavor=Beta" >> "$GITHUB_OUTPUT"; echo "branch=beta" >> "$GITHUB_OUTPUT"
           else
             echo "channel=stable" >> "$GITHUB_OUTPUT"; echo "flavor=Stable" >> "$GITHUB_OUTPUT"; echo "branch=main" >> "$GITHUB_OUTPUT"
