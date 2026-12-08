@@ -71,6 +71,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import dev.vantara.replicatorops.data.Outline
 import dev.vantara.replicatorops.alert.RedAlertService
+import dev.vantara.replicatorops.alert.MaintenanceNotifications
 import dev.vantara.replicatorops.alert.AlertSound
 import dev.vantara.replicatorops.alert.Condition
 import dev.vantara.replicatorops.alert.AlertStatus
@@ -286,11 +287,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Printer maintenance -------------------------------------------------------
     private val maintenanceRepo = MaintenanceRepository(app)
+    private val maintenanceNotifications = MaintenanceNotifications(app)
     private val _maintenance = MutableStateFlow(maintenanceRepo.load(prefs.activeId))
     val maintenance: StateFlow<PrinterMaintenanceData> = _maintenance.asStateFlow()
 
     private fun refreshMaintenanceState() {
-        _maintenance.value = maintenanceRepo.load(prefs.activeId)
+        val id = prefs.activeId
+        val data = maintenanceRepo.load(id)
+        _maintenance.value = data
+        maintenanceNotifications.update(id, data)
     }
 
     fun completeMaintenanceTask(taskId: String, notes: String = "") {
