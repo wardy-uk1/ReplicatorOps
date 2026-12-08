@@ -10,6 +10,11 @@ import dev.vantara.replicatorops.data.SlicedMetaStore
 import dev.vantara.replicatorops.data.NotificationIcon
 import dev.vantara.replicatorops.data.GcodeFile
 import dev.vantara.replicatorops.data.HistoryJob
+import dev.vantara.replicatorops.data.maintenance.MaintenanceRepository
+import dev.vantara.replicatorops.data.maintenance.PrinterMaintenanceData
+import dev.vantara.replicatorops.data.maintenance.MaintenanceTask
+import dev.vantara.replicatorops.data.maintenance.MaintenanceRecord
+import dev.vantara.replicatorops.data.maintenance.totalPrintSeconds
 import dev.vantara.replicatorops.data.SlotInfo
 import dev.vantara.replicatorops.data.Spool
 import dev.vantara.replicatorops.data.StoresRepo
@@ -278,6 +283,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _historyLoading = MutableStateFlow(false)
     val historyLoading: StateFlow<Boolean> = _historyLoading.asStateFlow()
 
+    // ---- Printer maintenance -------------------------------------------------------
+    private val maintenanceRepo = MaintenanceRepository(app)
+    private val _maintenance = MutableStateFlow(maintenanceRepo.load(prefs.activeId))
+    val maintenance: StateFlow<PrinterMaintenanceData> = _maintenance.asStateFlow()
+
+    private fun refreshMaintenanceState() {
+        _maintenance.value = maintenanceRepo.load(prefs.activeId)
+    }
+
+    fun completeMaintenanceTask(taskId: String, notes: String = "") {
+        maintenanceRepo.completeTask(prefs.activeId, taskId, notes)
+        refreshMaintenanceState()
+        say("Maintenance recorded")
+    }
+
+    fun updateMaintenanceTask(task: MaintenanceTask) {
+        maintenanceRepo.updateTask(prefs.activeId, task)
+        refreshMaintenanceState()
+    }
+
     // ---- Starbase Uplink ----------------------------------------------------------
 
     val appVersion: String = BuildConfig.VERSION_NAME
@@ -388,6 +413,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             printer.map { it.connection == Connection.CONNECTED }.distinctUntilChanged().collect { online ->
                 if (online) {
+                    runCatching { client.history(null) }.onSuccess { jobs ->
+                        maintenanceRepo.reconcileHistory(prefs.activeId, jobs)
+                        refreshMaintenanceState()
+                    }
                     refreshFiles(quiet = true)
                     runCatching { client.temperatureStore() }.onSuccess { all ->
                         _temps.value = all.filterIndexed { i, _ -> i % 2 == 0 }.takeLast(TEMP_SAMPLES)
@@ -429,6 +458,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _temps.update { (it + TempSample(noz, bed)).takeLast(TEMP_SAMPLES) }
                 }
             }
+        }
+        viewModelScope.launch {
+            // Keep the live print-hour meter current. A terminal history sync replaces the
+            // durable total before the live segment is cleared, preventing double-counting.
+            var wasBusy = false
+            printer.map { p -> Triple(p.printState, p.filename, p.printDuration) }
+                .distinctUntilChanged().collect { (state, filename, seconds) ->
+                    val id = prefs.activeId
+                    val current = printer.value
+                    if (current.isBusy && !filename.isNullOrBlank()) {
+                        wasBusy = true
+                        maintenanceRepo.updateLiveJob(id, filename, seconds)
+                        refreshMaintenanceState()
+                    } else if (wasBusy && state in setOf("complete", "cancelled", "error")) {
+                        wasBusy = false
+                        runCatching { client.history(null) }.onSuccess { jobs ->
+                            maintenanceRepo.reconcileHistory(id, jobs)
+                            maintenanceRepo.clearLiveJob(id)
+                            refreshMaintenanceState()
+                        }
+                    }
+                }
         }
         viewModelScope.launch {
             // Take used filament off the spool in use when a print ends.
@@ -518,6 +569,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Forget everything that belonged to the previous printer. */
     private fun resetPrinterData() {
+        refreshMaintenanceState()
         metaRequested.clear()
         _meta.value = emptyMap()
         _files.value = emptyList()
@@ -565,6 +617,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (ep == null) { Chirp.deny(); say("${target.name} has an invalid address"); return }
         prefs.activeId = id
         refreshFleet()
+        refreshMaintenanceState()
         resetPrinterData()
         client.connect(ep)
         RedAlertService.sync(getApplication())
