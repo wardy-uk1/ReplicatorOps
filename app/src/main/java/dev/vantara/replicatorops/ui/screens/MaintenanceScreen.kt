@@ -38,6 +38,9 @@ fun MaintenanceScreen(vm: AppViewModel) {
     val s = LocalLcars.current
     val data by vm.maintenance.collectAsState()
     var selectedTask by remember { mutableStateOf<String?>(null) }
+    var editingTask by remember { mutableStateOf<String?>(null) }
+    var intervalText by remember { mutableStateOf("") }
+    var warningText by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     val hours = data.totalPrintSeconds / 3600.0
     val statuses = data.statuses()
@@ -69,9 +72,16 @@ fun MaintenanceScreen(vm: AppViewModel) {
                 )
                 if (item.task.guidance.isNotBlank()) LcarsLabel(item.task.guidance, color = s.hint, size = 11.sp, maxLines = 3)
                 Spacer(Modifier.height(5.dp))
-                LcarsButton("Mark complete", color = colour, modifier = Modifier.fillMaxWidth(), height = 34.dp) {
-                    selectedTask = item.task.id
-                    notes = ""
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LcarsButton("Mark complete", color = colour, modifier = Modifier.weight(1f), height = 34.dp) {
+                        selectedTask = item.task.id
+                        notes = ""
+                    }
+                    LcarsButton("Edit interval", color = s.frameAlt, modifier = Modifier.weight(1f), height = 34.dp) {
+                        editingTask = item.task.id
+                        intervalText = item.task.intervalHours.toString()
+                        warningText = item.task.warningHours.toString()
+                    }
                 }
             }
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(s.dim))
@@ -87,6 +97,45 @@ fun MaintenanceScreen(vm: AppViewModel) {
             Spacer(Modifier.height(8.dp))
         }
         LcarsLabel("Intervals are editable guidance, not official QIDI service intervals. Follow model-specific manufacturer instructions.", color = s.hint, size = 11.sp, maxLines = 4)
+    }
+
+    val editing = data.tasks.firstOrNull { it.id == editingTask }
+    if (editing != null) {
+        val interval = intervalText.toDoubleOrNull()
+        val warning = warningText.toDoubleOrNull()
+        val valid = interval != null && interval > 0.0 && warning != null && warning >= 0.0 && warning <= interval
+        AlertDialog(
+            onDismissRequest = { editingTask = null },
+            containerColor = Color.Black,
+            title = { LcarsLabel("Maintenance interval", color = s.nav[2], size = 20.sp, bold = true) },
+            text = {
+                Column {
+                    LcarsLabel(editing.title, color = s.text, size = 14.sp)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = intervalText,
+                        onValueChange = { intervalText = it },
+                        label = { LcarsLabel("Repeat every (print hours)", color = s.accent2, size = 12.sp) },
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = warningText,
+                        onValueChange = { warningText = it },
+                        label = { LcarsLabel("Warn this many hours before", color = s.accent2, size = 12.sp) },
+                        singleLine = true,
+                    )
+                    if (!valid) LcarsLabel("Enter a positive interval and a warning between zero and the interval.", color = s.alert, size = 11.sp, maxLines = 3)
+                }
+            },
+            confirmButton = {
+                LcarsButton("Save", color = s.accent, enabled = valid) {
+                    vm.updateMaintenanceTask(editing.copy(intervalHours = interval!!, warningHours = warning!!))
+                    editingTask = null
+                }
+            },
+            dismissButton = { LcarsButton("Cancel", color = s.frameAlt) { editingTask = null } },
+        )
     }
 
     val task = data.tasks.firstOrNull { it.id == selectedTask }
