@@ -42,7 +42,7 @@ class MaintenanceRepository(context: Context) {
     }
 
     /** Live Klipper print_duration is elapsed active-print time; paused time is not added. */
-    fun updateLiveJob(printerId: Long, filename: String?, startEpochSeconds: Double?, printSeconds: Double) {
+    fun updateLiveJob(printerId: Long, filename: String?, printSeconds: Double) {
         val old = load(printerId)
         val key = if (filename != null && startEpochSeconds != null && startEpochSeconds > 0.0)
             "${filename.lowercase()}@${startEpochSeconds.toLong()}" else null
