@@ -12,7 +12,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.vantara.replicatorops.MainActivity
-import dev.vantara.replicatorops.R
+import dev.vantara.replicatorops.data.NotificationIcon
+import dev.vantara.replicatorops.data.Prefs
 import dev.vantara.replicatorops.data.maintenance.MaintenanceDueState
 import dev.vantara.replicatorops.data.maintenance.PrinterMaintenanceData
 import dev.vantara.replicatorops.data.maintenance.statuses
@@ -66,7 +67,7 @@ class MaintenanceNotifications(private val context: Context) {
                     MaintenanceDueState.OK -> return@forEach
                 }
                 val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setSmallIcon(NotificationIcon.of(Prefs(context).notificationIcon).res)
                     .setContentTitle(title)
                     .setContentText(message)
                     .setStyle(NotificationCompat.BigTextStyle().bigText("$message. Open Replicator Ops to view the checklist and record the service."))
