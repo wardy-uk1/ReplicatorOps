@@ -35,7 +35,6 @@ class MaintenanceNotifications(private val context: Context) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
 
-        val activeKeys = mutableSetOf<String>()
         data.statuses().forEach { status ->
             val key = "$printerId:${status.task.id}"
             val state = status.state
@@ -45,7 +44,6 @@ class MaintenanceNotifications(private val context: Context) {
                 NotificationManagerCompat.from(context).cancel(notificationId(key))
                 return@forEach
             }
-            activeKeys += key
             if (previous != state.name) {
                 val remaining = status.remainingHours
                 val message = when (state) {
