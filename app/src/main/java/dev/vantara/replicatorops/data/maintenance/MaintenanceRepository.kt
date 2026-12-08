@@ -30,7 +30,7 @@ class MaintenanceRepository(context: Context) {
      */
     fun reconcileHistory(printerId: Long, jobs: List<HistoryJob>, syncedAtEpochMs: Long = System.currentTimeMillis()) {
         val seconds = jobs.asSequence()
-            .filter { it.status.lowercase() in setOf("completed", "cancelled", "error") }
+            .filter { it.status.lowercase() != "in_progress" && it.status.lowercase() != "printing" }
             .filter { it.startTime > 0.0 && it.printDuration > 0.0 }
             .distinctBy { jobKey(it) }
             .sumOf { it.printDuration }
