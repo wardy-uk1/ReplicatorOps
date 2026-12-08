@@ -73,6 +73,7 @@ import dev.vantara.replicatorops.ui.screens.FilesScreen
 import dev.vantara.replicatorops.ui.screens.LoadPatternDialog
 import dev.vantara.replicatorops.ui.screens.RetrieveDialog
 import dev.vantara.replicatorops.ui.screens.LogScreen
+import dev.vantara.replicatorops.ui.screens.MaintenanceScreen
 import dev.vantara.replicatorops.ui.screens.StoresScreen
 import dev.vantara.replicatorops.ui.screens.SystemsScreen
 import dev.vantara.replicatorops.ui.screens.TimelapseScreen
@@ -230,6 +231,7 @@ internal fun App(vm: AppViewModel) {
             Screen.CONFIG -> ConfigScreen(vm)
             Screen.STORES -> StoresScreen(vm)
             Screen.LOG -> LogScreen(vm)
+            Screen.MAINTENANCE -> MaintenanceScreen(vm)
         }
         }
     }
