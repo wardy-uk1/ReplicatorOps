@@ -106,6 +106,7 @@ enum class Screen(val label: String) {
     TIMELAPSE("Timelapse"),
     SLICER("Slicer"),
     COMMANDS("Commands"),
+    MAINTENANCE("Maintenance"),
     CONFIG("Config"),
     DISPLAY_MATRIX("Display Matrix"),
     STORES("Stores"),
@@ -122,7 +123,7 @@ enum class Screen(val label: String) {
 val SIDEBAR_SCREENS: List<Screen> = buildList {
     addAll(listOf(Screen.STATUS, Screen.CONTROL, Screen.SYSTEMS, Screen.FILES))
     add(Screen.SLICER) // on-phone slicer (CuraEngine)
-    addAll(listOf(Screen.TIMELAPSE, Screen.COMMANDS))
+    addAll(listOf(Screen.TIMELAPSE, Screen.COMMANDS, Screen.MAINTENANCE))
     add(Screen.DISPLAY_MATRIX) // wallpaper and lock screen
     add(Screen.CONFIG)
 }
