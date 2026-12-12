@@ -82,6 +82,9 @@ fun ControlScreen(vm: AppViewModel) {
         Spacer(Modifier.height(8.dp))
         LcarsButton("Replicator stores", color = s.nav[3], modifier = Modifier.fillMaxWidth()) { vm.select(Screen.STORES) }
 
+        // ---- Nozzle clear ----------------------------------------------------
+        NozzleClearSection(vm)
+
         // ---- Thermal -------------------------------------------------------
         LcarsSectionHeader("Thermal", color = s.nav[2])
         p.heaters.forEach { h ->

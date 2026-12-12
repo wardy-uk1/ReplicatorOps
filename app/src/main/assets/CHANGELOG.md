@@ -4,6 +4,11 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.23
+- New Conduit flush on the Control screen: pushes filament through the nozzle to make sure it's clear. Choose Set amount (50–300 mm), Until stop (with a big Stop flush button) or Pulse (push 15 mm, pull back 5 mm)
+- The head parks over the middle of the bed first, and the temperature follows the material in the active Box slot, or pick one yourself
+- Needs nozzle_clear.cfg on the printer (in docs/klipper in the repo); it shows live progress while it runs
+
 ## 2.2.0-beta.22 · Stardate 202607.12
 - Filament check (when you start a print): new Sync Box button, so filament 1 comes from slot 1, filament 2 from slot 2 and so on, like QIDI Studio
 

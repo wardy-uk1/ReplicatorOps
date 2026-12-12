@@ -102,7 +102,12 @@ data class PrinterState(
     val meshProfiles: Map<String, BedMesh> = emptyMap(),
     /** Klipper gcode_macro names, minus hidden ones starting with "_". */
     val macros: List<String> = emptyList(),
+    /** NOZZLE_CLEAR macro progress, or null when the macro isn't on the printer. */
+    val nozzleClear: NozzleClear? = null,
 ) {
+    /** True when nozzle_clear.cfg is installed on the printer. */
+    val hasNozzleClear: Boolean get() = nozzleClear != null || macros.any { it.equals(NozzleClearCommands.MACRO, true) }
+
     val online: Boolean get() = connection == Connection.CONNECTED
     val ready: Boolean get() = online && klippy == "ready"
     val isPrinting: Boolean get() = printState == "printing"

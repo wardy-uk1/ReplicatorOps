@@ -254,7 +254,8 @@ class MoonrakerClient(
                 name.startsWith("box") ||
                 name.startsWith("output_pin ") ||
                 name.startsWith("aht20") ||
-                name == "save_variables"
+                name == "save_variables" ||
+                name.equals("gcode_macro NOZZLE_CLEAR", ignoreCase = true)
         }
         val macros = available.filter { it.startsWith("gcode_macro ") }
             .map { it.removePrefix("gcode_macro ").trim() }
@@ -378,6 +379,22 @@ class MoonrakerClient(
             systems = parseSystems(o),
             bedMesh = parseMesh(o["bed_mesh"]),
             meshProfiles = parseMeshProfiles(o["bed_mesh"]),
+            nozzleClear = parseNozzleClear(o),
+        )
+    }
+
+    /** Progress of the NOZZLE_CLEAR macro, from its variables (null when it isn't installed). */
+    private fun parseNozzleClear(o: Map<String, JsonObject>): NozzleClear? {
+        val m = o.entries.firstOrNull { it.key.equals("gcode_macro NOZZLE_CLEAR", ignoreCase = true) }?.value ?: return null
+        val running = (m["running"] as? JsonPrimitive)?.let { p ->
+            p.booleanOrNull ?: p.intOrNull?.let { it != 0 } ?: p.contentOrNull?.equals("true", true)
+        } ?: false
+        return NozzleClear(
+            running = running,
+            mode = m.s("mode")?.uppercase() ?: "SET",
+            pushed = m.d("pushed") ?: 0.0,
+            target = m.d("target") ?: 0.0,
+            cyclesLeft = m.i("cycles_left") ?: 0,
         )
     }
 

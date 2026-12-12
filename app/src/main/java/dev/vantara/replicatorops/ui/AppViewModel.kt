@@ -10,6 +10,7 @@ import dev.vantara.replicatorops.data.SlicedMetaStore
 import dev.vantara.replicatorops.data.NotificationIcon
 import dev.vantara.replicatorops.data.GcodeFile
 import dev.vantara.replicatorops.data.HistoryJob
+import dev.vantara.replicatorops.data.NozzleClearCommands
 import dev.vantara.replicatorops.data.SlotInfo
 import dev.vantara.replicatorops.data.Spool
 import dev.vantara.replicatorops.data.StoresRepo
@@ -1006,6 +1007,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Eject: runs the filament for this slot all the way out of the Box (EXTRUDER_UNLOAD). */
     fun boxEject(slot: Int) = gcode("M109 S${boxTemp()}\nEXTRUDER_UNLOAD SLOT=slot$slot", "Ejecting slot ${slot + 1}")
+    // ---- Nozzle clear (NOZZLE_CLEAR macro, docs/klipper/nozzle_clear.cfg) -----------------
+
+    /** Material in the Box's active slot (your slot setting first, then the printer's), as the macro's key. */
+    fun nozzleClearAutoMaterial(): Pair<Int, String>? {
+        val slot = printer.value.box?.activeSlot ?: return null
+        val name = _slotInfo.value[slot]?.material ?: printer.value.box?.slots?.getOrNull(slot)?.material
+        val key = NozzleClearCommands.materialKey(name) ?: return null
+        return slot to key
+    }
+
+    fun nozzleClear(mode: NozzleClearCommands.Mode, amount: Int, material: String?) {
+        val what = when (mode) {
+            NozzleClearCommands.Mode.SET -> "$amount mm"
+            NozzleClearCommands.Mode.PULSE -> "$amount pulses"
+            NozzleClearCommands.Mode.CONTINUOUS -> "until stopped"
+        }
+        say("Conduit flush: heating nozzle, then $what")
+        gcode(NozzleClearCommands.start(mode, amount, material))
+    }
+
+    fun nozzleClearStop() = gcode(NozzleClearCommands.STOP, "Conduit flush stopped")
+
     fun boxReadRfid(slot: Int) {
         // Don't send a tag read to an empty slot; the printer would just report nothing.
         val reported = printer.value.box?.slots?.getOrNull(slot)
