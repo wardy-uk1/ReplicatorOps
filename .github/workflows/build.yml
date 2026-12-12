@@ -153,6 +153,7 @@ jobs:
             found && /^[-*] / { print }
           ' app/src/main/assets/CHANGELOG.md > release-notes.md
           if [ "${{ steps.ver.outputs.channel }}" = beta ]; then
+            printf '\n**Printer macro:** nozzle_clear.cfg (for Conduit flush) is attached below. Upload it in Fluidd and add `[include nozzle_clear.cfg]` to printer.cfg.\n' >> release-notes.md
             printf '\n---\n**Beta:** installs as a separate app, "Replicator Ops Beta", next to the normal one. Update it from inside the Beta with Starbase Uplink.\n' >> release-notes.md
           else
             printf '\n---\nInstall the APK below, or update from inside the app with Starbase Uplink.\n' >> release-notes.md
@@ -166,7 +167,9 @@ jobs:
           tag_name: ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: Replicator Ops ${{ steps.ver.outputs.channel == 'beta' && 'Beta ' || '' }}${{ steps.ver.outputs.version }}
-          files: ${{ steps.apk.outputs.name }}
+          files: |
+            ${{ steps.apk.outputs.name }}
+            docs/klipper/*.cfg
           body_path: release-notes.md
           prerelease: ${{ steps.ver.outputs.channel == 'beta' }}
           make_latest: ${{ steps.ver.outputs.channel == 'beta' && 'false' || 'true' }}

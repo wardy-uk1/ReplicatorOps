@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.24
+- Releases now include nozzle_clear.cfg, the printer macro that Conduit flush needs, next to the APK
+
 ## 2.2.0-beta.23 · Stardate 202612.12
 - New Conduit flush on the Control screen: pushes filament through the nozzle to make sure it's clear. Choose Set amount (50–300 mm), Until stop (with a big Stop flush button) or Pulse (push 15 mm, pull back 5 mm)
 - The head parks over the middle of the bed first, and the temperature follows the material in the active Box slot, or pick one yourself
