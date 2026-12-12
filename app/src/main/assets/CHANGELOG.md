@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.24
+## 2.2.0-beta.24 · Stardate 202612.12
 - Releases now include nozzle_clear.cfg, the printer macro that Conduit flush needs, next to the APK
 
 ## 2.2.0-beta.23 · Stardate 202612.12
