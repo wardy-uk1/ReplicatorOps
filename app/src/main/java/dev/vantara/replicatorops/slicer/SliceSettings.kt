@@ -148,6 +148,12 @@ data class SliceSettings(
         put("machine_extruders_share_nozzle", true)
         put("machine_extruders_shared_nozzle_initial_retraction", 0.0)
         put("prime_tower_enable", false)  // QIDI flushes into the waste chute instead
+        // Overlapping parts: the first (painted colours) win and are cut out of the rest, every layer.
+        put("carve_multiple_volumes", true)
+        // Skirt in the first filament only: CuraEngine otherwise tops up a skirt in every
+        // filament to a minimum length, a Box filament change on layer 1 for each.
+        if (extruders > 1) put("skirt_brim_minimal_length", 0.0)
+        put("alternate_carve_order", false)
         put("switch_extruder_retraction_amount", 0.0)
         put("switch_extruder_extra_prime_amount", 0.0)
         // Machine: QIDI Q2C, Klipper (Marlin-style G-code), relative extrusion like QIDI Studio.

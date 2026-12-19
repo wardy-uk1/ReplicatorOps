@@ -102,7 +102,7 @@ fun SlicerScreen(vm: AppViewModel) {
         @Composable
         fun Preview(mod: Modifier) {
             Box(mod.clip(RoundedCornerShape(14.dp)).border(2.dp, if (laying) s.accent else s.frameAlt, RoundedCornerShape(14.dp))) {
-                MeshPreview(model?.second, status, busyStatus, Modifier.fillMaxSize(), onPick = if (laying && !busy) vm::layOnFace else null)
+                MeshPreview(model?.second, status, busyStatus, Modifier.fillMaxSize(), onPick = if (busy) null else if (laying) vm::layOnFace else vm::pickPart)
                 if (laying) LcarsLabel("Tap the face to put on the bed", color = s.accent, size = 14.sp, bold = true,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
             }

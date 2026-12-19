@@ -49,12 +49,20 @@ object CuraGcode {
      * markers that become QIDI's filament change), then each part's STL with its filament.
      * [extruders] is how many filaments the print uses; parts give CuraEngine's extruder number.
      */
-    fun engineArgs(bin: String, settings: File, extruders: Int, parts: List<Pair<File, Int>>, out: File): List<String> = buildList {
+    fun engineArgs(
+        bin: String, settings: File, extruders: Int, parts: List<Pair<File, Int>>, out: File,
+        /** Painted-colour shells: sliced first, cut out of the others, overlaps inside them merged. */
+        painted: Set<File> = emptySet(),
+    ): List<String> = buildList {
         addAll(listOf(bin, "slice", "-j", settings.path))
         for (e in 0 until extruders) {
             addAll(listOf("-e$e", "-s", "extruder_nr=$e", "-s", "machine_extruder_start_code=$TC_TO$e", "-s", "machine_extruder_end_code=$TC_FROM$e"))
         }
-        for ((stl, e) in parts) addAll(listOf("-l", stl.path, "-s", "extruder_nr=$e"))
+        for ((stl, e) in parts) {
+            addAll(listOf("-l", stl.path, "-s", "extruder_nr=$e"))
+            if (stl in painted) addAll(listOf("-s", "infill_mesh_order=1", "-s", "meshfix_union_all=true"))
+            else if (painted.isNotEmpty()) addAll(listOf("-s", "infill_mesh_order=5"))
+        }
         addAll(listOf("-o", out.path))
     }
 

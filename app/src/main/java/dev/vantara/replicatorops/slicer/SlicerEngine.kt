@@ -98,14 +98,16 @@ class SlicerEngine(context: Context) {
 
         // One STL per part, in Cura's coordinates (origin at the bed centre).
         val parts = ArrayList<Pair<File, Int>>()
+        val painted = HashSet<File>()
         for (o in plate.objects) for (part in o.parts) {
             val stl = File(work, "part${parts.size}.stl")
             stl.outputStream().buffered().use { Stl.writeBinary(CuraGcode.toCura(o.world(part), 270f, 270f), it) }
             parts += stl to (extruderOf[part.filament] ?: 0)
+            if (part.painted) painted += stl
         }
         val base = safeName(model.name, plate)
         val raw = File(work, "$base.raw.gcode")
-        val args = CuraGcode.engineArgs(bin.path, json, tools.size, parts, raw)
+        val args = CuraGcode.engineArgs(bin.path, json, tools.size, parts, raw, painted)
         val proc = ProcessBuilder(args)
             .directory(work)
             .redirectErrorStream(true)

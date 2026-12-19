@@ -1406,7 +1406,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_analysis.value?.first === plate) return
         _analysis.value = null
         viewModelScope.launch {
-            val a = withContext(Dispatchers.Default) { runCatching { ModelAdvisor.analyse(plate.triangles) }.getOrNull() } ?: return@launch
+            val a = withContext(Dispatchers.Default) { runCatching { ModelAdvisor.analyse(plate.solidTriangles) }.getOrNull() } ?: return@launch
             if (currentPlate() === plate) _analysis.value = plate to a
         }
     }
@@ -1453,7 +1453,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.Default) {
                 runCatching {
-                    val down = Orient.best(Geometry.concat(o.parts.map { it.triangles }))
+                    val down = Orient.best(Geometry.concat(o.parts.filter { !it.painted }.ifEmpty { o.parts }.map { it.triangles }))
                     if (Orient.alreadyDown(down)) null else reshape(o) { Orient.layOn(it, down) }
                 }
             }
@@ -1506,16 +1506,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Runs a mesh change over one object's parts together, keeping where it sits on the bed. */
     private fun reshape(o: PlacedObject, op: (FloatArray) -> FloatArray): PlacedObject {
-        val changed = if (o.parts.size == 1) listOf(op(o.parts[0].triangles) to o.parts[0].filament)
+        val changed = if (o.parts.size == 1) listOf(o.parts[0].with(triangles = op(o.parts[0].triangles)))
         else {
             // Parts must move together: change them as one mesh, then split it back.
             val sizes = o.parts.map { it.triangles.size }
             val all = op(Geometry.concat(o.parts.map { it.triangles }))
             val ratio = all.size / sizes.sum()
             var pos = 0
-            o.parts.mapIndexed { i, p -> all.copyOfRange(pos, pos + sizes[i] * ratio).also { pos += sizes[i] * ratio } to p.filament }
+            o.parts.mapIndexed { i, p -> p.with(triangles = all.copyOfRange(pos, pos + sizes[i] * ratio).also { pos += sizes[i] * ratio }) }
         }
-        val local = Geometry.place(o.id, o.name, changed)
+        val local = Geometry.placeParts(o.id, o.name, changed)
         return o.copy(parts = local.parts)
     }
 
@@ -1584,7 +1584,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-    fun setObjectFilament(id: Int, filament: Int) = editObject(id) { o -> o.copy(parts = o.parts.map { Part(it.triangles, filament) }) }
+    /** One filament for the whole object (its painted colours keep theirs). */
+    fun setObjectFilament(id: Int, filament: Int) = editObject(id) { o -> o.copy(parts = o.parts.map { if (it.painted) it else it.with(filament = filament) }) }
+
+    /** Filament for one part (or one painted colour) of an object. */
+    fun setPartFilament(id: Int, part: Int, filament: Int) = editObject(id) { o ->
+        o.copy(parts = o.parts.mapIndexed { i, p -> if (i == part) p.with(filament = filament) else p })
+    }
+
+    private val _pickedPart = MutableStateFlow<Pair<Int, Int>?>(null)
+    /** Object id and part index last tapped in the 3D view. */
+    val pickedPart: StateFlow<Pair<Int, Int>?> = _pickedPart.asStateFlow()
+
+    fun clearPickedPart() { _pickedPart.value = null }
+
+    /** A tap in the 3D view (not laying on a face): picks that part of that object. */
+    fun pickPart(pick: MeshRenderer.Pick) {
+        val plate = currentPlate() ?: return
+        var start = 0
+        for (o in plate.objects) {
+            for ((pi, p) in o.parts.withIndex()) {
+                val n = p.triangles.size / 9
+                if (pick.index < start + n) { _pickedPart.value = o.id to pi; Chirp.tap(); return }
+                start += n
+            }
+        }
+    }
 
     fun copyObject(id: Int) {
         val plate = currentPlate() ?: return

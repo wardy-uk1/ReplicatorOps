@@ -4,6 +4,11 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.25
+- Slicer: parts inside one object can each have their own filament. Tap an object for its parts list, or tap a part in the 3D view to find it in the list
+- Slicer: colours painted on a model in Bambu Studio, OrcaSlicer, QIDI Studio or PrusaSlicer now print in their colours. Each painted colour shows in the parts list, where you can send it to a different filament or Box slot
+- Multi-colour prints no longer make an extra filament change on the first layer just for the skirt
+
 ## 2.2.0-beta.24 · Stardate 202612.12
 - Releases now include nozzle_clear.cfg, the printer macro that Conduit flush needs, next to the APK
 

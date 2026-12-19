@@ -73,6 +73,9 @@ private fun filamentColour(plate: Plate, i: Int): Color {
 fun ArrangePanel(vm: AppViewModel, plate: Plate, enabled: Boolean) {
     val s = LocalLcars.current
     var selected by remember(plate.number) { mutableStateOf<Int?>(null) }
+    // A part tapped in the 3D view selects its object too.
+    val picked by vm.pickedPart.collectAsState()
+    LaunchedEffect(picked) { picked?.let { selected = it.first } }
     val sel = plate.objects.firstOrNull { it.id == selected } ?: plate.objects.singleOrNull()
     // Where the dragged object is while your finger is down (committed on release).
     var drag by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
@@ -165,18 +168,17 @@ fun ArrangePanel(vm: AppViewModel, plate: Plate, enabled: Boolean) {
         OrientRow(vm, sel, enabled)
         ResizePanel(vm, sel, enabled)
         FillPanel(vm, sel, enabled)
-        // Filament for a one-part object (multi-colour parts keep theirs).
+        val filamentCount = maxOf(4, plate.filaments.size)
         if (sel.parts.size == 1) {
             val f = sel.parts[0].filament
             LcarsLabel("Filament", color = s.accent2, size = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (i in 0 until maxOf(4, plate.filaments.size)) {
+                for (i in 0 until filamentCount) {
                     FilamentDot(i + 1, filamentColour(plate, i), selected = i == f) { if (enabled) vm.setObjectFilament(sel.id, i) }
                 }
             }
         } else {
-            LcarsLabel("Multi-colour object: each part keeps the filament from the 3MF.", color = s.hint, size = 11.sp, maxLines = 2,
-                modifier = Modifier.padding(top = 4.dp))
+            PartsList(vm, plate, sel, filamentCount, enabled, picked?.takeIf { it.first == sel.id }?.second)
         }
     }
     FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -185,11 +187,54 @@ fun ArrangePanel(vm: AppViewModel, plate: Plate, enabled: Boolean) {
     }
 }
 
+/**
+ * Each part of a multi-part object, and each colour painted on it, with its own filament.
+ * Tap a part in the 3D view to pick it here.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilamentDot(number: Int, colour: Color, selected: Boolean, onClick: () -> Unit) {
+private fun PartsList(vm: AppViewModel, plate: Plate, sel: PlacedObject, filamentCount: Int, enabled: Boolean, picked: Int?) {
+    val s = LocalLcars.current
+    LcarsLabel("Parts and painted colours", color = s.accent2, size = 13.sp, modifier = Modifier.padding(top = 8.dp))
+    LcarsLabel("Give each its own filament, or tap a part in the 3D view to find it here.", color = s.hint, size = 11.sp, maxLines = 2)
+    // Whole object at once (painted colours keep theirs).
+    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        LcarsLabel("All parts", color = s.text, size = 13.sp, modifier = Modifier.width(96.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (i in 0 until filamentCount) {
+                val all = sel.parts.filter { !it.painted }.all { it.filament == i }
+                FilamentDot(i + 1, filamentColour(plate, i), selected = all, size = 30) { if (enabled) vm.setObjectFilament(sel.id, i) }
+            }
+        }
+    }
+    sel.parts.forEachIndexed { pi, part ->
+        val on = picked == pi
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp))
+                .border(if (on) 2.dp else 0.dp, if (on) s.accent else Color.Transparent, RoundedCornerShape(10.dp))
+                .padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.width(96.dp)) {
+                LcarsLabel(part.name ?: "Part ${pi + 1}", color = if (on) s.accent else s.text, size = 13.sp, maxLines = 2)
+                if (part.painted) LcarsLabel("painted", color = s.hint, size = 10.sp)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (i in 0 until filamentCount) {
+                    FilamentDot(i + 1, filamentColour(plate, i), selected = part.filament == i, size = 30) {
+                        if (enabled) vm.setPartFilament(sel.id, pi, i)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilamentDot(number: Int, colour: Color, selected: Boolean, size: Int = 36, onClick: () -> Unit) {
     val s = LocalLcars.current
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(colour)
+        Modifier.size(size.dp).clip(CircleShape).background(colour)
             .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Color(0xFF555555), CircleShape)
             .clickable { Chirp.tap(); onClick() },
         contentAlignment = Alignment.Center,
