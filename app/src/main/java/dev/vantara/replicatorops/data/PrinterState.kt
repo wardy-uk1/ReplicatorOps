@@ -80,6 +80,11 @@ data class PrinterState(
     /** Part cooling fan 0..1, or null if the printer has no [fan] object. */
     val partFan: Double? = null,
     val speedFactor: Double = 1.0,
+    /**
+     * Average speed factor over the print so far (weighted by time), so time left from the
+     * printer's pace can be rescaled straight away when the speed mode changes.
+     */
+    val paceFactor: Double = 1.0,
     val extrudeFactor: Double = 1.0,
     val position: List<Double> = emptyList(),
     val homedAxes: String = "",
@@ -126,10 +131,12 @@ data class PrinterState(
      */
     fun remaining(estimate: Double?): Double? {
         val p = progress.coerceIn(0.0, 1.0)
-        val byPace = if (p > 0.01 && printDuration > 0) printDuration / p - printDuration else null
+        val now = speedFactor.coerceIn(0.1, 5.0)
+        val byPace = if (p > 0.01 && printDuration > 0)
+            (printDuration / p - printDuration) * paceFactor.coerceIn(0.1, 5.0) / now else null
         val est = estimate?.takeIf { it > 0 } ?: return byPace
         // Slicer's time left at this point, adjusted for the speed factor.
-        val bySlicer = est * (1 - p) / speedFactor.coerceIn(0.1, 5.0)
+        val bySlicer = est * (1 - p) / now
         if (byPace == null) return bySlicer
         val w = (p * 1.5).coerceIn(0.0, 1.0)
         return (1 - w) * bySlicer + w * byPace

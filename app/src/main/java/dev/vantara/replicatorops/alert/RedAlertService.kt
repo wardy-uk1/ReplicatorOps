@@ -74,6 +74,13 @@ class RedAlertService : Service() {
             ACTION_PAUSE -> { scope.launch { runCatching { client.call("printer.print.pause") } }; return START_STICKY }
             ACTION_RESUME -> { scope.launch { runCatching { client.call("printer.print.resume") } }; return START_STICKY }
             ACTION_NEXT -> { scope.launch { startNext() }; return START_STICKY }
+            ACTION_SLOWER, ACTION_FASTER -> {
+                val now = (client.state.value.speedFactor * 100).toInt()
+                RedAlerts.stepSpeed(now, intent.action == ACTION_FASTER)?.let { m ->
+                    scope.launch { runCatching { client.gcode("M220 S${m.percent}") } }
+                }
+                return START_STICKY
+            }
         }
         if (client.endpoint != ep) {
             host = ep.host
@@ -177,6 +184,10 @@ class RedAlertService : Service() {
                 w.percent?.let { setProgress(100, it, false) }
                 if (w.printing) addAction(0, "Pause", selfAction(ACTION_PAUSE, 1))
                 if (w.paused) addAction(0, "Resume", selfAction(ACTION_RESUME, 2))
+                w.speedPercent?.let { sp ->
+                    RedAlerts.stepSpeed(sp, faster = false)?.let { addAction(0, "Slower · ${it.label}", selfAction(ACTION_SLOWER, 6)) }
+                    RedAlerts.stepSpeed(sp, faster = true)?.let { addAction(0, "Faster · ${it.label}", selfAction(ACTION_FASTER, 7)) }
+                }
             }
             .build()
 
@@ -332,6 +343,8 @@ class RedAlertService : Service() {
         private const val ACTION_PAUSE = "dev.vantara.replicatorops.PAUSE"
         private const val ACTION_RESUME = "dev.vantara.replicatorops.RESUME"
         private const val ACTION_NEXT = "dev.vantara.replicatorops.NEXT"
+        private const val ACTION_SLOWER = "dev.vantara.replicatorops.SLOWER"
+        private const val ACTION_FASTER = "dev.vantara.replicatorops.FASTER"
 
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return

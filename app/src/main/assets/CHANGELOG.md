@@ -4,6 +4,12 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.29
+- Speed modes: Quiet (50%), Normal (100%), Fast (124%) and Speedy (166%) buttons on Status (during a print) and Control. The printer's current mode is lit, also when you change it on the printer's screen
+- Time left and the new finish time ("Finishes 21:40") change as soon as you switch mode
+- The print notification shows the mode and has Slower and Faster buttons
+- Voice: "Computer, quiet mode", "fast mode", "speedy mode" or "normal mode"
+
 ## 2.2.0-beta.28 · Stardate 202623.12
 - Camera: sharper picture when you zoom in. The image is now enlarged smoothly instead of going blocky, JPEG blocks and speckle are smoothed away while edges stay crisp, and fine detail is lightly sharpened (Android 13 and newer)
 

@@ -151,6 +151,9 @@ fun ControlScreen(vm: AppViewModel) {
                 colors = SliderDefaults.colors(thumbColor = s.nav[1], activeTrackColor = s.nav[1], inactiveTrackColor = s.dim),
             )
         }
+        LcarsLabel("Speed mode", color = s.accent2, size = 16.sp)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+        SpeedModeRow(vm, p)
         FactorRow("Speed", (p.speedFactor * 100).toInt(), canAct) { vm.setSpeedFactor(it) }
         FactorRow("Flow", (p.extrudeFactor * 100).toInt(), canAct) { vm.setFlowFactor(it) }
 

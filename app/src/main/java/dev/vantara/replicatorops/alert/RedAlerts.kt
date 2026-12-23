@@ -1,13 +1,22 @@
 package dev.vantara.replicatorops.alert
 
 import dev.vantara.replicatorops.data.PrinterState
+import dev.vantara.replicatorops.data.SpeedMode
 import dev.vantara.replicatorops.ui.lcars.formatDuration
 
 /** What a Red Alert notification says. */
 data class Alert(val title: String, val text: String, val severe: Boolean)
 
 /** What the ongoing (watch) notification shows. */
-data class Watch(val title: String, val text: String, val percent: Int?, val paused: Boolean, val printing: Boolean)
+data class Watch(
+    val title: String,
+    val text: String,
+    val percent: Int?,
+    val paused: Boolean,
+    val printing: Boolean,
+    /** Speed factor in percent while busy, for the Slower / Faster buttons. */
+    val speedPercent: Int? = null,
+)
 
 /** Pure logic for Red Alert, kept apart from Android so it can be unit tested. */
 object RedAlerts {
@@ -60,6 +69,11 @@ object RedAlerts {
         return p.progress > 0.01 && z >= 0.5 && z < 2.0
     }
 
+    /** Next speed mode down (faster = false) or up from a speed in percent, or null at the end. */
+    fun stepSpeed(percent: Int, faster: Boolean): SpeedMode? =
+        if (faster) SpeedMode.entries.firstOrNull { it.percent > percent + 1 }
+        else SpeedMode.entries.lastOrNull { it.percent < percent - 1 }
+
     /** Text for the ongoing notification. */
     fun watch(p: PrinterState, host: String): Watch {
         val name = p.filename?.substringAfterLast('/')?.substringBeforeLast('.')
@@ -70,7 +84,9 @@ object RedAlerts {
                 val pct = (p.progress * 100).toInt().coerceIn(0, 100)
                 val left = p.remainingSeconds?.let { " · ${formatDuration(it)} left" } ?: ""
                 val verb = if (p.isPaused) "Paused" else "Replicating"
-                Watch("$verb $pct%$left", name ?: host, pct, p.isPaused, p.isPrinting)
+                val speed = (p.speedFactor * 100).toInt()
+                val mode = SpeedMode.of(p.speedFactor)?.label ?: "$speed% speed"
+                Watch("$verb $pct%$left", "${name ?: host} · $mode", pct, p.isPaused, p.isPrinting, speed)
             }
             else -> Watch("Replicator standing by", "Monitoring subspace link to $host", null, false, false)
         }

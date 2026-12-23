@@ -129,10 +129,17 @@ fun StatusScreen(vm: AppViewModel) {
                         LcarsLabel("%.1f%%".format(p.progress * 100), color = s.accent, size = 28.sp, bold = true)
                         Spacer(Modifier.width(8.dp))
                         val layer = if ((p.totalLayers ?: 0) > 0) "Layer ${p.currentLayer ?: 0}/${p.totalLayers} · " else ""
-                        val left = formatDuration(p.remaining(p.slicerEstimate ?: m?.estimatedSeconds))
-                        LcarsLabel("$layer$left left", color = s.accent2, size = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
+                        val secs = p.remaining(p.slicerEstimate ?: m?.estimatedSeconds)
+                        LcarsLabel("$layer${formatDuration(secs)} left", color = s.accent2, size = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
+                    }
+                    if (p.isBusy) finishText(p.remaining(p.slicerEstimate ?: m?.estimatedSeconds))?.let {
+                        LcarsLabel(it, color = s.hint, size = 13.sp)
                     }
                 }
+            }
+            if (p.isBusy) {
+                Spacer(Modifier.height(8.dp))
+                SpeedModeRow(vm, p)
             }
             Spacer(Modifier.height(8.dp))
             LcarsProgress(p.progress)

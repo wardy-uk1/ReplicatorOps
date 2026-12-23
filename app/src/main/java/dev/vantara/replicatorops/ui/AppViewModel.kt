@@ -715,6 +715,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             VoiceCommand.LIGHTS_ON -> { setCaseLight(true); speak("Lights up.") }
             VoiceCommand.LIGHTS_OFF -> { setCaseLight(false); speak("Lights down.") }
             VoiceCommand.COOL_DOWN -> { coolDown(); speak("Heaters offline.") }
+            VoiceCommand.SPEED_QUIET, VoiceCommand.SPEED_NORMAL, VoiceCommand.SPEED_FAST, VoiceCommand.SPEED_SPEEDY -> {
+                val mode = Voice.speedModeOf(command)
+                if (!p.ready) speak("Unable to comply. The replicator is not ready.")
+                else {
+                    setSpeedMode(mode)
+                    speak("${mode.label} mode engaged." + if (p.isBusy) " " + Voice.timeLeft(p.copy(speedFactor = mode.percent / 100.0)) else "")
+                }
+            }
             VoiceCommand.HOME -> if (p.isBusy) speak("Unable to comply during replication.") else { home(); speak("Homing all axes.") }
             VoiceCommand.NEXT_IN_QUEUE -> if (queue.value.isEmpty()) speak("The replication queue is empty.")
                 else speak("Check the build plate is clear, then tap Engage next on the Status screen.")
@@ -977,6 +985,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun setSpeedFactor(percent: Int) = gcode("M220 S${percent.coerceIn(10, 300)}")
+    fun setSpeedMode(mode: dev.vantara.replicatorops.data.SpeedMode) = setSpeedFactor(mode.percent)
     fun setFlowFactor(percent: Int) = gcode("M221 S${percent.coerceIn(50, 150)}")
 
     fun home(axes: String = "") = gcode(if (axes.isBlank()) "G28" else "G28 $axes")
