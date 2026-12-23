@@ -182,7 +182,7 @@ object HoloLoader {
      * "; filament_colour =" / "; extruder_colour =" line QIDI Studio, Orca and Bambu write
      * near the end of their G-code.
      */
-    fun gcodeColours(file: File): List<Long?> = runCatching {
+    fun gcodeColours(file: File): List<Long?> = runCatching<List<Long?>> {
         val head = file.inputStream().use { readUpTo(it, 2) }
         if (head.size == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) {
             ZipFile(file).use { zip ->
@@ -190,7 +190,7 @@ object HoloLoader {
                 if (info != null) {
                     val byId = Regex("<filament id=\"(\\d+)\"[^>]*color=\"(#[0-9A-Fa-f]{6})").findAll(info)
                         .associate { it.groupValues[1].toInt() to hex(it.groupValues[2]) }
-                    if (byId.isNotEmpty()) return (1..byId.keys.max()).map { byId[it] }
+                    if (byId.isNotEmpty()) return (1..byId.keys.max()).map<Int, Long?> { byId[it] }
                 }
                 val proj = zip.getEntry("Metadata/project_settings.config")?.let { zip.getInputStream(it).use { s -> s.readBytes().toString(Charsets.UTF_8) } }
                 proj?.let { p -> Regex("\"filament_colour\"\\s*:\\s*\\[([^]]*)]").find(p)?.groupValues?.get(1) }
@@ -211,7 +211,7 @@ object HoloLoader {
                 if (cs.isNotEmpty()) return cs
             }
         }
-        emptyList()
+        emptyList<Long?>()
     }.getOrDefault(emptyList())
 
     private fun readUpTo(input: InputStream, n: Int): ByteArray {
