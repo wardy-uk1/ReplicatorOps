@@ -4,6 +4,13 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.27
+- New Holo Viewer tab: look at STL, 3MF, OBJ, STEP, IGES and G-code / .gcode.3mf files in 3D, in their colours (3MF parts, filaments and painting, OBJ materials or vertex colours, CAD part colours, sliced files by filament)
+- Open from the phone or from the printer (also "Holo view" on a file in Files)
+- Drag to turn, two fingers to move and zoom, double-tap to reset; sliced files have a layer slider
+- Shows the size (W × D × H) and triangles; tap a part or filament to hide it; Send to Slicer
+- OBJ colours: put the .obj and its .mtl in a .zip to keep the materials' colours
+
 ## 2.2.0-beta.26 · Stardate 202623.12
 - Slicer: the 3D preview now shows each part and painted colour in its filament's colour (and the picture sent to the printer matches)
 - Painted colours on thin walls now stop under half-way through the wall, so they don't show through on the other side

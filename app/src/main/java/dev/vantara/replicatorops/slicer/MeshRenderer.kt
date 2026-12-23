@@ -85,12 +85,16 @@ class MeshRenderer(
         canvas: Canvas, w: Int, h: Int, turn: Float, tilt: Float, zoom: Float, base: Int, showBed: Boolean = true,
         /** Background; transparent for thumbnails so the printer and Files cards show just the model. */
         background: Int = Color.BLACK,
+        /** Sideways / up-down shift of the view (px). */
+        panX: Float = 0f, panY: Float = 0f,
+        /** Triangles to leave out (hidden parts), or null. */
+        hidden: BooleanArray? = null,
     ) {
         canvas.drawColor(background, android.graphics.PorterDuff.Mode.SRC)
         val scale = min(w, h) * 0.46f / radius * zoom
         val ct = cos(turn); val st = sin(turn)
         val cT = cos(tilt); val sT = sin(tilt)
-        val ox = w / 2f; val oy = h / 2f
+        val ox = w / 2f + panX; val oy = h / 2f + panY
         val midZ = maxZ / 2
         // Project (x, y, z) → screen; depth grows away from the viewer.
         fun px(x: Float, y: Float) = ox + ((x - cx) * ct - (y - cy) * st) * scale
@@ -114,10 +118,13 @@ class MeshRenderer(
             val bits = java.lang.Float.floatToIntBits(depth).let { if (it < 0) it xor 0x7FFFFFFF else it }
             keys[t] = (bits.toLong() shl 32) or t.toLong()
         }
+        // Hidden triangles sort to the very front and are then skipped.
+        var shown = count
+        if (hidden != null) for (t in 0 until count) if (hidden[t]) { keys[t] = Long.MIN_VALUE + t; shown-- }
         keys.sort()
         val baseR = Color.red(base); val baseG = Color.green(base); val baseB = Color.blue(base)
         var vi = 0; var ci = 0
-        for (k in count - 1 downTo 0) {
+        for (k in count - 1 downTo count - shown) {
             val t = (keys[k] and 0xFFFFFFFFL).toInt()
             val b = t * 9
             for (v in 0 until 3) {

@@ -8,6 +8,8 @@ An open-source, LCARS-styled Android app for controlling QIDI (and other Klipper
 
 > The app includes CuraEngine and Cura's printer definitions by Ultimaker B.V., used under the GNU Affero General Public License v3.0 and LGPL-3.0; their source is linked above and the exact versions are pinned in `native/curaengine/build.sh`.
 
+The Holo Viewer reads STEP and IGES with [occt-import-js](https://github.com/kovacsv/occt-import-js) 0.0.23 (Open CASCADE Technology compiled to WebAssembly), LGPL-2.1; its licences are in `app/src/main/assets/holo`.
+
 Not affiliated with QIDI Tech, Ultimaker or Paramount. "LCARS" styling is an original fan interpretation.
 
 ## Screens
@@ -46,6 +48,7 @@ Design mockups with example data. See [all screens](docs/mockups/png), or open t
 - **Fleet registry:** several printers; tap the title bar to switch
 - **Print costs:** per-print and total filament cost in the Mission log, from spool prices or a default price per kg
 - **"Computer," voice commands:** combadge button in the title bar, Android speech recognition, spoken replies; launcher shortcuts for Status report, Computer and Pause
+- **Holo Viewer:** look at STL, 3MF (with parts, colours and painting), OBJ (with its .mtl in a .zip), STEP, IGES and G-code / .gcode.3mf files in their colours, from the phone or the printer; hide parts, measure, send to the Slicer
 - **Font:** [Antonio](https://fonts.google.com/specimen/Antonio) (SIL Open Font License, bundled in `res/font`, licence in `assets/licenses`)
 - **Captain's Log:** a "what's new" panel shown once after each upgrade, and from Config. It reads [`app/src/main/assets/CHANGELOG.md`](app/src/main/assets/CHANGELOG.md), which is also used for the GitHub release notes
 - **Starbase Uplink:** checks GitHub Releases when the app opens (alert chirp if a newer build exists) or on demand, then downloads it with a progress bar and opens Android's installer
@@ -113,5 +116,7 @@ Slicing station (OrcaSlicer on a home server), quick settings tile, Wear OS.
 Replicator Ops is free software under the [GNU General Public License v3.0](LICENSE). You can use, study, change and share it; anything you distribute that is based on it must also be released under GPL-3.0 with its source code.
 
 The app includes CuraEngine and Cura's printer definitions by Ultimaker B.V., used under the GNU Affero General Public License v3.0 and LGPL-3.0; their source is linked above and the exact versions are pinned in `native/curaengine/build.sh`.
+
+The Holo Viewer reads STEP and IGES with [occt-import-js](https://github.com/kovacsv/occt-import-js) 0.0.23 (Open CASCADE Technology compiled to WebAssembly), LGPL-2.1; its licences are in `app/src/main/assets/holo`.
 
 Not affiliated with QIDI Tech, Ultimaker or Paramount.

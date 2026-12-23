@@ -31,6 +31,8 @@ import dev.vantara.replicatorops.data.PrinterAlert
 import dev.vantara.replicatorops.slicer.ModelReader
 import dev.vantara.replicatorops.slicer.SliceSettings
 import dev.vantara.replicatorops.slicer.QidiPackage
+import dev.vantara.replicatorops.holo.CadBridge
+import dev.vantara.replicatorops.holo.HoloLoader
 import dev.vantara.replicatorops.slicer.MeshRenderer
 import dev.vantara.replicatorops.slicer.Orient
 import dev.vantara.replicatorops.slicer.SliceState
@@ -105,7 +107,8 @@ enum class Screen(val label: String) {
     CONFIG("Config"),
     DISPLAY_MATRIX("Display Matrix"),
     STORES("Stores"),
-    LOG("Log");
+    LOG("Log"),
+    HOLO("Holo Viewer");
 
     val parent: Screen
         get() = when (this) {
@@ -118,12 +121,21 @@ enum class Screen(val label: String) {
 val SIDEBAR_SCREENS: List<Screen> = buildList {
     addAll(listOf(Screen.STATUS, Screen.CONTROL, Screen.SYSTEMS, Screen.FILES))
     add(Screen.SLICER) // on-phone slicer (CuraEngine)
+    add(Screen.HOLO) // 3D viewer for STL, 3MF, OBJ, STEP, IGES and G-code
     addAll(listOf(Screen.TIMELAPSE, Screen.COMMANDS))
     add(Screen.DISPLAY_MATRIX) // wallpaper and lock screen
     add(Screen.CONFIG)
 }
 
 enum class LogPeriod(val label: String, val days: Int?) { DAY("Day", 1), WEEK("Week", 7), MONTH("Month", 30), YEAR("Year", 365), ALL("All", null); }
+
+/** What the Holo Viewer is showing. */
+sealed interface HoloState {
+    data object Idle : HoloState
+    data class Loading(val message: String) : HoloState
+    data class Ready(val model: dev.vantara.replicatorops.holo.HoloModel) : HoloState
+    data class Failed(val message: String) : HoloState
+}
 
 /** Starbase Uplink (in-app updates) state. */
 sealed interface UplinkState {
@@ -1921,6 +1933,87 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissRetrieve() { _retrieveState.value = RetrieveState.Idle }
+
+    // ---- Holo Viewer --------------------------------------------------------------------
+
+    private val _holo = MutableStateFlow<HoloState>(HoloState.Idle)
+    val holo: StateFlow<HoloState> = _holo.asStateFlow()
+    private var holoJob: kotlinx.coroutines.Job? = null
+
+    private fun holoDir() = File(getApplication<Application>().cacheDir, "holo").apply { mkdirs() }
+
+    /** Opens a model picked on the phone (or shared to the app) in the Holo Viewer. */
+    fun openHolo(uri: Uri) {
+        val ctx = getApplication<Application>()
+        val name = runCatching {
+            ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "model"
+        holoLoad(name) {
+            val dir = holoDir(); dir.listFiles()?.forEach { it.delete() }
+            val f = File(dir, name.replace(Regex("[\\/:*?\"<>|]"), "_"))
+            (ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Can't read that file")).use { i -> f.outputStream().use { i.copyTo(it) } }
+            f to emptyList()
+        }
+    }
+
+    /** Opens a file that's on the printer, with the filament colours Moonraker has for it. */
+    fun openHoloPrinterFile(path: String) {
+        val ep = client.endpoint ?: run { say("Not connected to the replicator"); return }
+        val name = path.substringAfterLast('/')
+        holoLoad(name) {
+            val colours = runCatching { client.metadata(path).filamentColors }.getOrDefault(emptyList())
+            val dir = holoDir(); dir.listFiles()?.forEach { it.delete() }
+            val f = File(dir, name.replace(Regex("[\\/:*?\"<>|]"), "_"))
+            val req = okhttp3.Request.Builder().url(ep.gcodeFileUrl(path)).apply { ep.apiKey?.let { header("X-Api-Key", it) } }.build()
+            http.newBuilder().readTimeout(180, java.util.concurrent.TimeUnit.SECONDS).build().newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw java.io.IOException("The printer refused the file (${resp.code})")
+                resp.body!!.byteStream().use { i -> f.outputStream().use { i.copyTo(it) } }
+            }
+            f to colours
+        }
+    }
+
+    private fun holoLoad(name: String, fetch: suspend () -> Pair<File, List<Long?>>) {
+        holoJob?.cancel()
+        select(Screen.HOLO)
+        _holo.value = HoloState.Loading("Materialising $name")
+        holoJob = viewModelScope.launch {
+            val r = runCatching {
+                val (file, colours) = withContext(Dispatchers.IO) { fetch() }
+                if (HoloLoader.kindOf(name) == HoloLoader.Kind.CAD) {
+                    _holo.value = HoloState.Loading("Reading CAD geometry")
+                    CadBridge(getApplication()).read(file, name)
+                } else withContext(Dispatchers.Default) { HoloLoader.load(file, name, colours) }
+            }
+            r.onSuccess { _holo.value = HoloState.Ready(it); Chirp.confirm() }
+                .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) { _holo.value = HoloState.Failed(e.message ?: "Couldn't read that model"); Chirp.deny() } }
+        }
+    }
+
+    /** Another plate of the 3MF in the viewer. */
+    fun holoPlate(index: Int) {
+        val m = (_holo.value as? HoloState.Ready)?.model ?: return
+        val mf = m.modelFile ?: return
+        _holo.value = HoloState.Ready(HoloLoader.fromModelFile(m.file, m.name, mf, index))
+    }
+
+    /** Opens what's in the viewer (without its hidden parts) in the Slicer. */
+    fun holoToSlicer(hidden: Set<Int>) {
+        val m = (_holo.value as? HoloState.Ready)?.model ?: return
+        if (m.isToolpath) { say("That's already sliced: send it from Files"); return }
+        val engine = slicer ?: return
+        val model = runCatching { m.forSlicer(hidden) }.getOrElse { say("Couldn't send it to the Slicer"); return }
+        select(Screen.SLICER)
+        _sliceSettings.value = SliceSettings.fromProject(model.projectSettings)
+        _adviceDone.value = emptySet()
+        engine.open(model, if (m.modelFile != null && hidden.isEmpty()) m.plate else 0)
+        syncBox(quiet = true)
+        Chirp.confirm()
+    }
+
+    fun closeHolo() { holoJob?.cancel(); _holo.value = HoloState.Idle }
 
     // Started last, once every property above exists: these run straight away when the
     // printer is already printing (collectors on Main.immediate start before init returns).
