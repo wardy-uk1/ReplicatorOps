@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.28
+- Camera: sharper picture when you zoom in. The image is now enlarged smoothly instead of going blocky, JPEG blocks and speckle are smoothed away while edges stay crisp, and fine detail is lightly sharpened (Android 13 and newer)
+
 ## 2.2.0-beta.27 · Stardate 202623.12
 - New Holo Viewer tab: look at STL, 3MF, OBJ, STEP, IGES and G-code / .gcode.3mf files in 3D, in their colours (3MF parts, filaments and painting, OBJ materials or vertex colours, CAD part colours, sliced files by filament)
 - Open from the phone or from the printer (also "Holo view" on a file in Files)
