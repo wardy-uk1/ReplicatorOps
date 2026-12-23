@@ -10,6 +10,7 @@ import dev.vantara.replicatorops.data.SlicedMetaStore
 import dev.vantara.replicatorops.data.NotificationIcon
 import dev.vantara.replicatorops.data.GcodeFile
 import dev.vantara.replicatorops.data.HistoryJob
+import dev.vantara.replicatorops.data.NozzleClearCommands
 import dev.vantara.replicatorops.data.SlotInfo
 import dev.vantara.replicatorops.data.Spool
 import dev.vantara.replicatorops.data.StoresRepo
@@ -43,6 +44,8 @@ import dev.vantara.replicatorops.slicer.Geometry
 import dev.vantara.replicatorops.slicer.Part
 import dev.vantara.replicatorops.slicer.PlacedObject
 import dev.vantara.replicatorops.slicer.Plate
+import dev.vantara.replicatorops.slicer.FilamentPresets
+import dev.vantara.replicatorops.slicer.Filament
 import dev.vantara.replicatorops.slicer.ModelAdvisor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -100,6 +103,7 @@ enum class Screen(val label: String) {
     SLICER("Slicer"),
     COMMANDS("Commands"),
     CONFIG("Config"),
+    DISPLAY_MATRIX("Display Matrix"),
     STORES("Stores"),
     LOG("Log");
 
@@ -114,7 +118,9 @@ enum class Screen(val label: String) {
 val SIDEBAR_SCREENS: List<Screen> = buildList {
     addAll(listOf(Screen.STATUS, Screen.CONTROL, Screen.SYSTEMS, Screen.FILES))
     add(Screen.SLICER) // on-phone slicer (CuraEngine)
-    addAll(listOf(Screen.TIMELAPSE, Screen.COMMANDS, Screen.CONFIG))
+    addAll(listOf(Screen.TIMELAPSE, Screen.COMMANDS))
+    add(Screen.DISPLAY_MATRIX) // wallpaper and lock screen
+    add(Screen.CONFIG)
 }
 
 enum class LogPeriod(val label: String, val days: Int?) { DAY("Day", 1), WEEK("Week", 7), MONTH("Month", 30), YEAR("Year", 365), ALL("All", null); }
@@ -1001,6 +1007,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Eject: runs the filament for this slot all the way out of the Box (EXTRUDER_UNLOAD). */
     fun boxEject(slot: Int) = gcode("M109 S${boxTemp()}\nEXTRUDER_UNLOAD SLOT=slot$slot", "Ejecting slot ${slot + 1}")
+    // ---- Nozzle clear (NOZZLE_CLEAR macro, docs/klipper/nozzle_clear.cfg) -----------------
+
+    /** Material in the Box's active slot (your slot setting first, then the printer's), as the macro's key. */
+    fun nozzleClearAutoMaterial(): Pair<Int, String>? {
+        val slot = printer.value.box?.activeSlot ?: return null
+        val name = _slotInfo.value[slot]?.material ?: printer.value.box?.slots?.getOrNull(slot)?.material
+        val key = NozzleClearCommands.materialKey(name) ?: return null
+        return slot to key
+    }
+
+    fun nozzleClear(mode: NozzleClearCommands.Mode, amount: Int, material: String?) {
+        val what = when (mode) {
+            NozzleClearCommands.Mode.SET -> "$amount mm"
+            NozzleClearCommands.Mode.PULSE -> "$amount pulses"
+            NozzleClearCommands.Mode.CONTINUOUS -> "until stopped"
+        }
+        say("Conduit flush: heating nozzle, then $what")
+        gcode(NozzleClearCommands.start(mode, amount, material))
+    }
+
+    fun nozzleClearStop() = gcode(NozzleClearCommands.STOP, "Conduit flush stopped")
+
     fun boxReadRfid(slot: Int) {
         // Don't send a tag read to an empty slot; the printer would just report nothing.
         val reported = printer.value.box?.slots?.getOrNull(slot)
@@ -1315,6 +1343,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _sliceSettings.value = SliceSettings.fromProject(model.projectSettings)
                     _adviceDone.value = emptySet()
                     engine.open(model, 0)
+                    syncBox(quiet = true)
                 }
                 .onFailure { e -> Chirp.deny(); say(e.message ?: "Couldn't read that model") }
         }
@@ -1329,6 +1358,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             else -> null
         } ?: return
         engine.open(model, index)
+        syncBox(quiet = true)
     }
 
     /** Back to the 3MF's own settings (or the Q2C defaults for an STL). */
@@ -1376,7 +1406,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_analysis.value?.first === plate) return
         _analysis.value = null
         viewModelScope.launch {
-            val a = withContext(Dispatchers.Default) { runCatching { ModelAdvisor.analyse(plate.triangles) }.getOrNull() } ?: return@launch
+            val a = withContext(Dispatchers.Default) { runCatching { ModelAdvisor.analyse(plate.solidTriangles) }.getOrNull() } ?: return@launch
             if (currentPlate() === plate) _analysis.value = plate to a
         }
     }
@@ -1423,7 +1453,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.Default) {
                 runCatching {
-                    val down = Orient.best(Geometry.concat(o.parts.map { it.triangles }))
+                    val down = Orient.best(Geometry.concat(o.parts.filter { !it.painted }.ifEmpty { o.parts }.map { it.triangles }))
                     if (Orient.alreadyDown(down)) null else reshape(o) { Orient.layOn(it, down) }
                 }
             }
@@ -1457,9 +1487,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val r = Math.toRadians(o.rotation.toDouble())
         val c = Math.cos(r); val sn = Math.sin(r)
         val wx = pick.nx.toDouble(); val wy = pick.ny.toDouble(); val wz = pick.nz.toDouble()
-        val lx = (c * wx + sn * wy) * o.scale
-        val ly = (-sn * wx + c * wy) * o.scale
-        val lz = wz * o.scale
+        val lx = (c * wx + sn * wy) * o.scale * o.sx
+        val ly = (-sn * wx + c * wy) * o.scale * o.sy
+        val lz = wz * o.scale * o.sz
         _layFaceMode.value = false
         val down = doubleArrayOf(lx, ly, lz)
         if (Orient.alreadyDown(down)) { say("That face is already on the bed"); Chirp.confirm(); return }
@@ -1476,16 +1506,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Runs a mesh change over one object's parts together, keeping where it sits on the bed. */
     private fun reshape(o: PlacedObject, op: (FloatArray) -> FloatArray): PlacedObject {
-        val changed = if (o.parts.size == 1) listOf(op(o.parts[0].triangles) to o.parts[0].filament)
+        val changed = if (o.parts.size == 1) listOf(o.parts[0].with(triangles = op(o.parts[0].triangles)))
         else {
             // Parts must move together: change them as one mesh, then split it back.
             val sizes = o.parts.map { it.triangles.size }
             val all = op(Geometry.concat(o.parts.map { it.triangles }))
             val ratio = all.size / sizes.sum()
             var pos = 0
-            o.parts.mapIndexed { i, p -> all.copyOfRange(pos, pos + sizes[i] * ratio).also { pos += sizes[i] * ratio } to p.filament }
+            o.parts.mapIndexed { i, p -> p.with(triangles = all.copyOfRange(pos, pos + sizes[i] * ratio).also { pos += sizes[i] * ratio }) }
         }
-        val local = Geometry.place(o.id, o.name, changed)
+        val local = Geometry.placeParts(o.id, o.name, changed)
         return o.copy(parts = local.parts)
     }
 
@@ -1506,15 +1536,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun moveObject(id: Int, x: Float, y: Float) = editObject(id) { it.copy(x = x, y = y) }
     fun turnObject(id: Int, degrees: Float) = editObject(id) { it.copy(rotation = ((it.rotation + degrees) % 360f + 360f) % 360f) }
     fun scaleObject(id: Int, scale: Float) = editObject(id) { it.copy(scale = scale.coerceIn(0.1f, 10f)) }
-    fun setObjectFilament(id: Int, filament: Int) = editObject(id) { o -> o.copy(parts = o.parts.map { Part(it.triangles, filament) }) }
 
-    fun copyObject(id: Int) {
+    /**
+     * Sets one dimension (0 = width, 1 = depth, 2 = height) to [mm]. Locked keeps the shape
+     * (everything scales together); unlocked stretches just that axis.
+     */
+    fun setObjectSize(id: Int, axis: Int, mm: Float, locked: Boolean) = editObject(id) { o ->
+        val now = o.size.toList()[axis]
+        if (now <= 0f || mm <= 0f) return@editObject o
+        val f = mm / now
+        if (locked) o.copy(scale = (o.scale * f).coerceIn(0.01f, 50f))
+        else when (axis) {
+            0 -> o.copy(sx = (o.sx * f).coerceIn(0.01f, 50f))
+            1 -> o.copy(sy = (o.sy * f).coerceIn(0.01f, 50f))
+            else -> o.copy(sz = (o.sz * f).coerceIn(0.01f, 50f))
+        }
+    }
+
+    /** Back to the size it came in at (no scaling or stretching). */
+    fun resetObjectSize(id: Int) = editObject(id) { it.copy(scale = 1f, sx = 1f, sy = 1f, sz = 1f) }
+
+    /** Gives every object on the plate the selected object's scale and stretch. */
+    fun applySizeToAll(id: Int) {
         val plate = currentPlate() ?: return
-        val o = plate.objects.firstOrNull { it.id == id } ?: return
-        val copy = o.copy(id = (plate.objects.maxOf { it.id }) + 1)
-        val placed = Arrange.findRoom(plate.objects, copy)
-        if (placed != null) setObjects(plate.objects + placed)
-        else { say("No room for another copy: arranging the bed"); setObjects(Arrange.auto(plate.objects + copy)) }
+        val src = plate.objects.firstOrNull { it.id == id } ?: return
+        val resized = plate.objects.map { it.copy(scale = src.scale, sx = src.sx, sy = src.sy, sz = src.sz) }
+        val laid = Arrange.auto(resized)
+        setObjects(if (Arrange.allOnBed(laid)) laid else resized.map { Arrange.keepOnBed(it) })
+        if (!Arrange.allOnBed(laid)) say("They don't all fit at that size: some are off the bed")
         Chirp.confirm()
     }
 
@@ -1534,6 +1583,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 else -> { say("${src.name}: $have on the plate"); Chirp.confirm() }
             }
         }
+    }
+    /** One filament for the whole object (its painted colours keep theirs). */
+    fun setObjectFilament(id: Int, filament: Int) = editObject(id) { o -> o.copy(parts = o.parts.map { if (it.painted) it else it.with(filament = filament) }) }
+
+    /** Filament for one part (or one painted colour) of an object. */
+    fun setPartFilament(id: Int, part: Int, filament: Int) = editObject(id) { o ->
+        o.copy(parts = o.parts.mapIndexed { i, p -> if (i == part) p.with(filament = filament) else p })
+    }
+
+    private val _pickedPart = MutableStateFlow<Pair<Int, Int>?>(null)
+    /** Object id and part index last tapped in the 3D view. */
+    val pickedPart: StateFlow<Pair<Int, Int>?> = _pickedPart.asStateFlow()
+
+    fun clearPickedPart() { _pickedPart.value = null }
+
+    /** A tap in the 3D view (not laying on a face): picks that part of that object. */
+    fun pickPart(pick: MeshRenderer.Pick) {
+        val plate = currentPlate() ?: return
+        var start = 0
+        for (o in plate.objects) {
+            for ((pi, p) in o.parts.withIndex()) {
+                val n = p.triangles.size / 9
+                if (pick.index < start + n) { _pickedPart.value = o.id to pi; Chirp.tap(); return }
+                start += n
+            }
+        }
+    }
+
+    fun copyObject(id: Int) {
+        val plate = currentPlate() ?: return
+        val o = plate.objects.firstOrNull { it.id == id } ?: return
+        val copy = o.copy(id = (plate.objects.maxOf { it.id }) + 1)
+        val placed = Arrange.findRoom(plate.objects, copy)
+        if (placed != null) setObjects(plate.objects + placed)
+        else { say("No room for another copy: arranging the bed"); setObjects(Arrange.auto(plate.objects + copy)) }
+        Chirp.confirm()
     }
 
     fun deleteObject(id: Int) {
@@ -1569,6 +1654,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun chooseSlot(tool: Int, slot: Int) { _slotChoice.update { it + (tool to slot) } }
+
+    /**
+     * Sync Box, as QIDI Studio does: the Box slots become the plate's filaments (1A = filament
+     * 1, 1B = 2 …) with their type and colour, each filament is fed from its own slot, and the
+     * temperatures follow the first filament's type. [quiet] = done on load, with no message
+     * if there's no Box.
+     */
+    fun syncBox(quiet: Boolean = false) {
+        val engine = slicer ?: return
+        val plate = currentPlate() ?: return
+        val box = printer.value.box
+        val slots = box?.slots.orEmpty().filter { it.loaded && !it.material.isNullOrBlank() }
+        if (slots.isEmpty()) { if (!quiet) { say("No loaded QIDI Box slots to sync"); Chirp.deny() }; return }
+        val count = maxOf(plate.filaments.size, (box?.slots?.size ?: 0))
+        val filaments = (0 until count).map { i ->
+            box?.slots?.getOrNull(i)?.takeIf { it.loaded && !it.material.isNullOrBlank() }
+                ?.let { Filament(FilamentPresets.family(it.material!!), it.color) }
+                ?: plate.filaments.getOrNull(i) ?: plate.filaments.first()
+        }
+        val synced = Plate(plate.number, plate.name, plate.objects, plate.thumbnail, filaments)
+        engine.replacePlate(synced)
+        val used = synced.usedFilaments
+        slotChoiceFor = synced
+        _slotChoice.value = used.filter { box?.slots?.getOrNull(it)?.loaded == true }.associateWith { it }
+        used.firstOrNull()?.let { filaments.getOrNull(it) }?.let { f ->
+            FilamentPresets.forType(f.type)?.let { p -> _sliceSettings.update { s -> p.applyTo(s) } }
+        }
+        if (!quiet) {
+            say("Synced with the Box: " + used.joinToString(", ") { t -> "${slotNameOf(t)} ${filaments.getOrNull(t)?.type ?: ""}".trim() })
+            Chirp.confirm()
+        }
+    }
+
+    private fun slotNameOf(i: Int) = "${i / 4 + 1}${'A' + i % 4}"
 
     // ---- Layer preview (sliced file) and live print view (file being printed) ----------
 

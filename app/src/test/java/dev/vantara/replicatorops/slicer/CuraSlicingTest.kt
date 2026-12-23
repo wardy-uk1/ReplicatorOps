@@ -67,12 +67,14 @@ class CuraSlicingTest {
         val extruderOf = tools.withIndex().associate { (e, tl) -> tl to e }
         val json = File(out, "$tag.engine.json").apply { writeText(CuraSettings.toEngineJson(t.resolve(s.curaOverrides(tools.size)), t).toString()) }
         val parts = ArrayList<Pair<File, Int>>()
+        val painted = HashSet<File>()
         for (o in plate.objects) for (part in o.parts) {
             val stl = File(out, "$tag-${parts.size}.stl").apply { outputStream().use { Stl.writeBinary(CuraGcode.toCura(o.world(part), 270f, 270f), it) } }
             parts += stl to (extruderOf[part.filament] ?: 0)
+            if (part.painted) painted += stl
         }
         val raw = File(out, "$tag.raw.gcode")
-        val proc = ProcessBuilder(CuraGcode.engineArgs(engine!!.path, json, tools.size, parts, raw)).redirectErrorStream(true).start()
+        val proc = ProcessBuilder(CuraGcode.engineArgs(engine!!.path, json, tools.size, parts, raw, painted)).redirectErrorStream(true).start()
         val log = CuraGcode.EngineLog()
         proc.inputStream.bufferedReader().useLines { lines -> lines.forEach { l -> log.add(l) } }
         val exit = proc.waitFor()
@@ -131,6 +133,93 @@ class CuraSlicingTest {
         assertTrue(text.contains("TOOL_CHANGE_END"))
     }
 
+    @Test fun paintDecodesLikePrusaSlicer() {
+        val t = floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f)
+        // One hex digit: a whole triangle in filament 1 ("4") or 2 ("8"); "0C" is filament 3.
+        assertEquals(setOf(1), Paint.decode("4", t).keys)
+        assertEquals(setOf(2), Paint.decode("8", t).keys)
+        assertEquals(setOf(3), Paint.decode("0C", t).keys)
+        assertTrue(Paint.decode("0", t).isEmpty())
+        // Split in two across v1-v2 (read from the end: split, then child 1, then child 0).
+        val two = Paint.decode("481", t)
+        val a = two[1]!!.toArray(); val b = two[2]!!.toArray()
+        assertEquals(listOf(0f, 0f, 0f, 10f, 0f, 0f, 5f, 5f, 0f), a.toList())
+        assertEquals(listOf(5f, 5f, 0f, 0f, 10f, 0f, 0f, 0f, 0f), b.toList())
+        // Rubbish is ignored rather than crashing.
+        assertTrue(Paint.decode("3", t).isEmpty())
+    }
+
+    @Test fun paintShellIsClosed() {
+        val cube = box(listOf(floatArrayOf(0f, 0f, 0f, 20f, 20f, 20f)))
+        val top = (0 until cube.size / 9).filter { f -> (0 until 3).all { k -> cube[f * 9 + k * 3 + 2] == 20f } }
+            .flatMap { f -> cube.copyOfRange(f * 9, f * 9 + 9).toList() }.toFloatArray()
+        val shell = Paint.shell(top)
+        // Every edge is used once each way.
+        val edges = HashMap<String, Int>()
+        for (f in 0 until shell.size / 9) for (k in 0 until 3) {
+            fun p(i: Int) = "%.3f,%.3f,%.3f".format(shell[f * 9 + i * 3], shell[f * 9 + i * 3 + 1], shell[f * 9 + i * 3 + 2])
+            val e = p(k) + ">" + p((k + 1) % 3)
+            edges.merge(e, 1, Int::plus)
+        }
+        for ((e, n) in edges) {
+            val (x, y) = e.split(">")
+            assertEquals(e, n, edges["$y>$x"] ?: 0)
+        }
+        val zs = (2 until shell.size step 3).map { shell[it] }
+        assertEquals(19f, zs.min(), 0.001f)
+        assertEquals(20f, zs.max(), 0.001f)
+    }
+
+    @Test fun paintStaysInsideThinWalls() {
+        // A 0.8 mm plate painted on top: the colour goes under half-way, not through to the bottom.
+        val plate = box(listOf(floatArrayOf(0f, 0f, 0f, 20f, 20f, 0.8f)))
+        val top = (0 until plate.size / 9).filter { f -> (0 until 3).all { k -> plate[f * 9 + k * 3 + 2] == 0.8f } }
+            .flatMap { f -> plate.copyOfRange(f * 9, f * 9 + 9).toList() }.toFloatArray()
+        val shell = Paint.shell(top, solid = Paint.Thickness(plate))
+        val low = (2 until shell.size step 3).minOf { shell[it] }
+        assertTrue("$low", low > 0.4f && low < 0.5f)
+    }
+
+    @Test fun paintedTopPrintsInItsOwnFilament() {
+        table()
+        assumeTrue("CURA_ENGINE not set", engine?.canExecute() == true)
+        val cube = box(listOf(floatArrayOf(125f, 125f, 0f, 145f, 145f, 10f)))
+        val top = (0 until cube.size / 9).filter { f -> (0 until 3).all { k -> cube[f * 9 + k * 3 + 2] == 10f } }
+            .flatMap { f -> cube.copyOfRange(f * 9, f * 9 + 9).toList() }.toFloatArray()
+        val o = Geometry.placeParts(1, "cube", listOf(Part(cube, 0), Part(Paint.shell(top), 1, painted = true)))
+        val (info, text) = slice("painted", SliceSettings(), Plate(1, "", listOf(o), null))
+        val changes = Regex("CUT_FILAMENT T=(\\d)").findAll(text).count()
+        println("painted: layers=${info.layers} changes=$changes")
+        // The top millimetre is the painted filament: one change up, nothing changing back below it.
+        assertTrue(text, text.contains("UNLOAD_T0\nT1\n"))
+        val firstChange = text.indexOf("UNLOAD_T0\nT1\n")
+        val layerAt = Regex(";LAYER:(\\d+)").findAll(text.substring(0, firstChange)).last().groupValues[1].toInt()
+        assertTrue("first change at layer $layerAt of ${info.layers}", layerAt >= info.layers - 7)
+    }
+
+    @Test fun readsPaintedColoursFromA3mf() {
+        val cube = box(listOf(floatArrayOf(0f, 0f, 0f, 20f, 20f, 20f)))
+        val f = File(out, "painted.3mf")
+        java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
+            val sb = StringBuilder("<?xml version=\"1.0\"?><model unit=\"millimeter\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\"><resources><object id=\"1\" type=\"model\"><mesh><vertices>")
+            for (i in 0 until cube.size / 3) sb.append("<vertex x=\"${cube[i * 3]}\" y=\"${cube[i * 3 + 1]}\" z=\"${cube[i * 3 + 2]}\"/>")
+            sb.append("</vertices><triangles>")
+            for (t in 0 until cube.size / 9) {
+                val isTop = (0 until 3).all { k -> cube[t * 9 + k * 3 + 2] == 20f }
+                sb.append("<triangle v1=\"${t * 3}\" v2=\"${t * 3 + 1}\" v3=\"${t * 3 + 2}\"" + (if (isTop) " paint_color=\"8\"" else "") + "/>")
+            }
+            sb.append("</triangles></mesh></object></resources><build><item objectid=\"1\"/></build></model>")
+            z.putNextEntry(java.util.zip.ZipEntry("3D/3dmodel.model")); z.write(sb.toString().toByteArray()); z.closeEntry()
+        }
+        val m = ModelReader.read(f)
+        val o = m.plates[0].objects[0]
+        assertEquals(2, o.parts.size)
+        assertTrue(o.parts[1].painted)
+        assertEquals(1, o.parts[1].filament)
+        assertEquals(listOf(0, 1), m.plates[0].usedFilaments)
+        assertEquals(20f, o.height, 0.01f)
+    }
+
     @Test fun arrangeKeepsEverythingOnTheBed() {
         val o = Geometry.place(1, "bar", listOf(box(listOf(floatArrayOf(0f, 0f, 0f, 60f, 20f, 10f))) to 0))
         var objs = listOf(o)
@@ -143,14 +232,26 @@ class CuraSlicingTest {
         assertTrue(Plate(1, "", listOf(turned), null).fits())
     }
 
-    @Test fun fillPlate() {
+    @Test fun fillPlateAndStretch() {
         val o = Geometry.place(1, "cube", listOf(box(listOf(floatArrayOf(0f, 0f, 0f, 20f, 20f, 20f))) to 0))
+        // 20 mm cubes with a 6 mm gap: 10 per row and 10 rows on a 270 mm bed.
         val full = Arrange.fill(listOf(o), o)
         assertTrue("${full.size}", full.size in 90..110)
         assertTrue(Plate(1, "", full, null).fits())
         assertEquals(full.size, full.map { it.id }.distinct().size)
-        assertEquals(5, Arrange.fill(listOf(o), o, 5).size)
+        val five = Arrange.fill(listOf(o), o, 5)
+        assertEquals(5, five.size)
+        // Too many asked for: only what fits.
         assertEquals(full.size, Arrange.fill(listOf(o), o, 500).size)
+        // Stretch along the height only.
+        val tall = o.copy(sz = 2f)
+        assertEquals(40f, tall.height, 0.01f)
+        assertEquals(20f, tall.size.first, 0.01f)
+        val wide = o.copy(sx = 1.5f, scale = 2f)
+        assertEquals(60f, wide.size.first, 0.01f)
+        assertEquals(40f, wide.size.second, 0.01f)
+        val b = wide.bounds()
+        assertEquals(60f, b[2] - b[0], 0.01f)
     }
 
     @Test fun autoOrientLaysPlatesFlatAndCapsDown() {

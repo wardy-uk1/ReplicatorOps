@@ -19,7 +19,16 @@ class Part(
     /** Triangles in the object's own frame: centred on x/y = 0, lowest point at z = 0. */
     val triangles: FloatArray,
     val filament: Int = 0,
-)
+    /**
+     * A painted colour: a thin closed shell just under the painted surface. It's sliced before
+     * the object's own parts and cut out of them, so that surface prints in this filament.
+     */
+    val painted: Boolean = false,
+    /** Name from the file ("Part 2" when it has none). */
+    val name: String? = null,
+) {
+    fun with(triangles: FloatArray = this.triangles, filament: Int = this.filament) = Part(triangles, filament, painted, name)
+}
 
 /** A filament the file asks for. */
 data class Filament(val type: String, val color: Long?)
@@ -36,7 +45,35 @@ data class PlacedObject(
     val y: Float,
     val rotation: Float = 0f,
     val scale: Float = 1f,
+    /** Extra stretch along the object's own width / depth / height (1 = none), on top of [scale]. */
+    val sx: Float = 1f,
+    val sy: Float = 1f,
+    val sz: Float = 1f,
 ) {
+    private val kx get() = scale * sx
+    private val ky get() = scale * sy
+    private val kz get() = scale * sz
+
+    /** Width, depth and height of the unscaled object (its own axes, before turning). */
+    val baseSize: Triple<Float, Float, Float> by lazy {
+        var x0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var y1 = -Float.MAX_VALUE; var z1 = 0f
+        for (p in parts) {
+            val t = p.triangles
+            var i = 0
+            while (i < t.size) {
+                x0 = minOf(x0, t[i]); x1 = maxOf(x1, t[i]); y0 = minOf(y0, t[i + 1]); y1 = maxOf(y1, t[i + 1]); z1 = maxOf(z1, t[i + 2])
+                i += 3
+            }
+        }
+        if (x0 > x1) Triple(0f, 0f, 0f) else Triple(x1 - x0, y1 - y0, z1)
+    }
+
+    /** Width, depth and height as it will print (mm, the object's own axes). */
+    val size: Triple<Float, Float, Float> get() = baseSize.let { (w, d, h) -> Triple(w * kx, d * ky, h * kz) }
+
+    /** True when it's been stretched along one axis more than the others. */
+    val stretched: Boolean get() = sx != 1f || sy != 1f || sz != 1f
+
     /** Outline seen from above (convex hull of the object's own points, before turning/scaling). */
     val hull: FloatArray by lazy { Geometry.hull(parts) }
 
@@ -45,13 +82,14 @@ data class PlacedObject(
         val t = part.triangles
         val out = FloatArray(t.size)
         val r = Math.toRadians(rotation.toDouble())
-        val c = Math.cos(r).toFloat() * scale; val sn = Math.sin(r).toFloat() * scale
+        val c = Math.cos(r).toFloat(); val sn = Math.sin(r).toFloat()
+        val ax = kx; val ay = ky; val az = kz
         var i = 0
         while (i < t.size) {
-            val px = t[i]; val py = t[i + 1]
+            val px = t[i] * ax; val py = t[i + 1] * ay
             out[i] = px * c - py * sn + x
             out[i + 1] = px * sn + py * c + y
-            out[i + 2] = t[i + 2] * scale
+            out[i + 2] = t[i + 2] * az
             i += 3
         }
         return out
@@ -62,10 +100,12 @@ data class PlacedObject(
         val h = hull
         val out = FloatArray(h.size)
         val r = Math.toRadians(rotation.toDouble())
-        val c = Math.cos(r).toFloat() * scale; val sn = Math.sin(r).toFloat() * scale
+        val c = Math.cos(r).toFloat(); val sn = Math.sin(r).toFloat()
+        val ax = kx; val ay = ky
         for (i in 0 until h.size / 2) {
-            out[i * 2] = h[i * 2] * c - h[i * 2 + 1] * sn + x
-            out[i * 2 + 1] = h[i * 2] * sn + h[i * 2 + 1] * c + y
+            val px = h[i * 2] * ax; val py = h[i * 2 + 1] * ay
+            out[i * 2] = px * c - py * sn + x
+            out[i * 2 + 1] = px * sn + py * c + y
         }
         return out
     }
@@ -83,7 +123,7 @@ data class PlacedObject(
     val height: Float get() {
         var m = 0f
         for (p in parts) { var i = 2; while (i < p.triangles.size) { m = maxOf(m, p.triangles[i]); i += 3 } }
-        return m * scale
+        return m * kz
     }
 }
 
@@ -101,6 +141,11 @@ class Plate(
 
     /** Every triangle in bed coordinates, as x1,y1,z1,x2,y2,z2,x3,y3,z3 … (mm). */
     val triangles: FloatArray by lazy { Geometry.concat(objects.flatMap { o -> o.parts.map { o.world(it) } }) }
+
+    /** The objects' own surfaces, without painted-colour shells (for analysis). */
+    val solidTriangles: FloatArray by lazy {
+        Geometry.concat(objects.flatMap { o -> o.parts.filter { !it.painted }.map { o.world(it) } })
+    }
 
     val triangleCount: Int get() = objects.sumOf { o -> o.parts.sumOf { it.triangles.size / 9 } }
 
@@ -134,10 +179,16 @@ object Geometry {
     }
 
     /** Builds an object from world-space parts: centres it on x/y, drops it to z = 0, remembers where it was. */
-    fun place(id: Int, name: String, world: List<Pair<FloatArray, Int>>): PlacedObject {
+    fun place(id: Int, name: String, world: List<Pair<FloatArray, Int>>): PlacedObject =
+        placeParts(id, name, world.map { (t, f) -> Part(t, f) })
+
+    /** As [place], keeping each part's painted flag and name. */
+    fun placeParts(id: Int, name: String, world: List<Part>): PlacedObject {
         var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var z0 = Float.MAX_VALUE
         var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
-        for ((t, _) in world) {
+        // Painted shells sit inside the object, so the object's own parts set where it is.
+        val frame = world.filter { !it.painted }.ifEmpty { world }
+        for (t in frame.map { it.triangles }) {
             var i = 0
             while (i < t.size) {
                 x0 = minOf(x0, t[i]); x1 = maxOf(x1, t[i]); y0 = minOf(y0, t[i + 1]); y1 = maxOf(y1, t[i + 1]); z0 = minOf(z0, t[i + 2])
@@ -145,11 +196,12 @@ object Geometry {
             }
         }
         val cx = (x0 + x1) / 2; val cy = (y0 + y1) / 2
-        val parts = world.map { (t, f) ->
+        val parts = world.map { p ->
+            val t = p.triangles
             val o = FloatArray(t.size)
             var i = 0
             while (i < t.size) { o[i] = t[i] - cx; o[i + 1] = t[i + 1] - cy; o[i + 2] = t[i + 2] - z0; i += 3 }
-            Part(o, f)
+            p.with(triangles = o)
         }
         return PlacedObject(id, name, parts, cx, cy)
     }
@@ -229,8 +281,13 @@ object ModelReader {
 
     private class Obj(val id: String, var name: String?) {
         var mesh: FloatArray? = null
+        /** Painted colours of the mesh: state (filament number) → triangles, in the mesh's frame. */
+        var paint: Map<Int, FloatArray> = emptyMap()
         val components = mutableListOf<Comp>()
     }
+
+    /** Triangles plus painted colours (state → triangles), in one frame. */
+    private class Mesh(val tris: FloatArray, val paint: Map<Int, FloatArray>)
     private class Comp(val path: String?, val objectId: String, val transform: FloatArray?)
     private class Item(val objectId: String, val transform: FloatArray?, val printable: Boolean)
 
@@ -251,18 +308,22 @@ object ModelReader {
         }
         val root = doc(rootPath) ?: throw IllegalArgumentException("Couldn't read the 3D model")
 
-        // Flatten an object (mesh or components) into world triangles.
-        fun flatten(docPath: String, objectId: String, transform: FloatArray?, depth: Int = 0): FloatArray {
-            if (depth > 8) return FloatArray(0)
-            val d = doc(docPath) ?: return FloatArray(0)
-            val o = d.objects[objectId] ?: return FloatArray(0)
+        // Flatten an object (mesh or components) into world triangles, with its painted colours.
+        fun flatten(docPath: String, objectId: String, transform: FloatArray?, depth: Int = 0): Mesh {
+            val none = Mesh(FloatArray(0), emptyMap())
+            if (depth > 8) return none
+            val d = doc(docPath) ?: return none
+            val o = d.objects[objectId] ?: return none
             val parts = ArrayList<FloatArray>()
+            val paint = HashMap<Int, MutableList<FloatArray>>()
             o.mesh?.let { parts += transformed(it, transform) }
+            for ((st, t) in o.paint) paint.getOrPut(st) { ArrayList() } += transformed(t, transform)
             for (c in o.components) {
                 val sub = flatten(c.path ?: docPath, c.objectId, c.transform, depth + 1)
-                parts += transformed(sub, transform)
+                parts += transformed(sub.tris, transform)
+                for ((st, t) in sub.paint) paint.getOrPut(st) { ArrayList() } += transformed(t, transform)
             }
-            return Geometry.concat(parts)
+            return Mesh(Geometry.concat(parts), paint.mapValues { Geometry.concat(it.value) })
         }
 
         // Bambu/Orca/QIDI model_settings.config: plates, names, and which filament each part uses.
@@ -270,19 +331,21 @@ object ModelReader {
         // PrusaSlicer: volumes (triangle ranges) with their own filament.
         val prusa = bytes("Metadata/Slic3r_PE_model.config")?.let { parsePrusaVolumes(it) }.orEmpty()
 
-        // The parts of one build item, each with its filament (0-based).
-        fun partsOf(item: Item): List<Pair<FloatArray, Int>> {
+        // The parts of one build item, each with its filament (0-based), then its painted colours.
+        fun partsOf(item: Item): List<Part> {
             val o = root.objects[item.objectId] ?: return emptyList()
             val objFil = (info.objectExtruder[item.objectId] ?: 1).coerceAtLeast(1) - 1
-            val out = ArrayList<Pair<FloatArray, Int>>()
+            val out = ArrayList<Part>()
+            val paint = HashMap<Int, MutableList<FloatArray>>()
+            for ((st, t) in o.paint) paint.getOrPut(st) { ArrayList() } += transformed(t, item.transform)
             o.mesh?.let { mesh ->
                 val vols = prusa[item.objectId]
-                if (vols.isNullOrEmpty()) out += transformed(mesh, item.transform) to objFil
+                if (vols.isNullOrEmpty()) out += Part(transformed(mesh, item.transform), objFil)
                 else for (v in vols) {
                     if (!v.printable) continue
                     val from = v.first * 9; val to = minOf((v.last + 1) * 9, mesh.size)
                     if (from >= to) continue
-                    out += transformed(mesh.copyOfRange(from, to), item.transform) to (if (v.extruder > 0) v.extruder - 1 else objFil)
+                    out += Part(transformed(mesh.copyOfRange(from, to), item.transform), if (v.extruder > 0) v.extruder - 1 else objFil, name = v.name)
                 }
             }
             for (c in o.components) {
@@ -290,9 +353,18 @@ object ModelReader {
                 if (info.partSubtype[key]?.let { it != "normal_part" } == true) continue  // modifiers, negative parts
                 val fil = info.partExtruder[key]?.takeIf { it > 0 }?.minus(1) ?: objFil
                 val sub = flatten(c.path ?: rootPath, c.objectId, c.transform, 1)
-                out += transformed(sub, item.transform) to fil
+                out += Part(transformed(sub.tris, item.transform), fil, name = info.partNames[key])
+                for ((st, t) in sub.paint) paint.getOrPut(st) { ArrayList() } += transformed(t, item.transform)
             }
-            return out.filter { it.first.isNotEmpty() }
+            val solid = out.filter { it.triangles.isNotEmpty() }.mapIndexed { i, p -> if (p.name == null) Part(p.triangles, p.filament, name = "Part ${i + 1}") else p }
+            // Painted colours: a thin shell under each, in that filament.
+            // The object's own surfaces, to keep each colour within half of a thin wall.
+            val thickness = if (paint.isEmpty()) null else Paint.Thickness(Geometry.concat(solid.map { it.triangles }))
+            val shells = paint.entries.sortedBy { it.key }.mapNotNull { (state, tris) ->
+                val shell = Paint.shell(Geometry.concat(tris), solid = thickness)
+                if (shell.isEmpty()) null else Part(shell, state - 1, painted = true, name = "Painted colour $state")
+            }
+            return solid + shells
         }
 
         val printable = root.items.filter { it.printable }
@@ -311,8 +383,8 @@ object ModelReader {
             if (items.isEmpty()) return@mapNotNull null
             val objects = items.mapNotNull { item ->
                 val parts = partsOf(item)
-                if (parts.isEmpty()) null
-                else Geometry.place(nextId++, info.names[item.objectId] ?: root.objects[item.objectId]?.name ?: "Object ${item.objectId}", parts)
+                if (parts.none { !it.painted }) null
+                else Geometry.placeParts(nextId++, info.names[item.objectId] ?: root.objects[item.objectId]?.name ?: "Object ${item.objectId}", parts)
             }
             if (objects.isEmpty()) null else Plate(n, "", onBed(objects), bytes("Metadata/plate_$n.png"), filaments)
         }
@@ -356,7 +428,7 @@ object ModelReader {
         return h.toLongOrNull(16)?.takeIf { h.length == 6 }?.let { 0xFF000000L or it }
     }
 
-    private class PrusaVolume(val first: Int, val last: Int, val extruder: Int, val printable: Boolean)
+    private class PrusaVolume(val first: Int, val last: Int, val extruder: Int, val printable: Boolean, val name: String? = null)
 
     /** Slic3r_PE_model.config: object id -> volumes (triangle ranges) with extruder (0 = the object's). */
     private fun parsePrusaVolumes(data: ByteArray): Map<String, List<PrusaVolume>> {
@@ -364,18 +436,20 @@ object ModelReader {
         val handler = object : DefaultHandler() {
             var obj: String? = null
             var first = 0; var last = -1; var extruder = 0; var type = "ModelPart"; var inVolume = false
+            var volName: String? = null
             var objExtruder = 0
             override fun startElement(uri: String?, local: String?, qName: String, a: Attributes) {
                 when (qName) {
                     "object" -> { obj = a.getValue("id"); objExtruder = 0 }
                     "volume" -> {
                         inVolume = true; first = a.getValue("firstid")?.toIntOrNull() ?: 0; last = a.getValue("lastid")?.toIntOrNull() ?: -1
-                        extruder = 0; type = "ModelPart"
+                        extruder = 0; type = "ModelPart"; volName = null
                     }
                     "metadata" -> {
                         val key = a.getValue("key"); val value = a.getValue("value") ?: ""
                         if (inVolume && key == "extruder") extruder = value.toIntOrNull() ?: 0
                         if (inVolume && key == "volume_type") type = value
+                        if (inVolume && key == "name") volName = value.ifBlank { null }
                         if (!inVolume && key == "extruder") objExtruder = value.toIntOrNull() ?: 0
                     }
                 }
@@ -383,7 +457,7 @@ object ModelReader {
             override fun endElement(uri: String?, local: String?, qName: String) {
                 if (qName == "volume") {
                     inVolume = false
-                    obj?.let { out.getOrPut(it) { mutableListOf() } += PrusaVolume(first, last, if (extruder > 0) extruder else objExtruder, type == "ModelPart") }
+                    obj?.let { out.getOrPut(it) { mutableListOf() } += PrusaVolume(first, last, if (extruder > 0) extruder else objExtruder, type == "ModelPart", volName) }
                 }
             }
         }
@@ -398,21 +472,27 @@ object ModelReader {
             var current: Obj? = null
             var verts = FloatArrayList()
             var tris = FloatArrayList()
+            var paint: MutableMap<Int, FloatArrayList> = HashMap()
             override fun startElement(uri: String?, local: String?, qName: String, a: Attributes) {
                 when (qName.substringAfter(':')) {
                     "object" -> {
                         current = Obj(a.getValue("id") ?: "", a.getValue("name")).also { objects[it.id] = it }
                     }
-                    "mesh" -> { verts = FloatArrayList(); tris = FloatArrayList() }
+                    "mesh" -> { verts = FloatArrayList(); tris = FloatArrayList(); paint = HashMap() }
                     "vertex" -> {
                         verts.add(a.getValue("x").toFloat()); verts.add(a.getValue("y").toFloat()); verts.add(a.getValue("z").toFloat())
                     }
                     "triangle" -> {
                         val v = verts.data
-                        for (k in arrayOf("v1", "v2", "v3")) {
+                        val one = FloatArray(9)
+                        for ((j, k) in arrayOf("v1", "v2", "v3").withIndex()) {
                             val idx = a.getValue(k).toInt() * 3
                             tris.add(v[idx]); tris.add(v[idx + 1]); tris.add(v[idx + 2])
+                            one[j * 3] = v[idx]; one[j * 3 + 1] = v[idx + 1]; one[j * 3 + 2] = v[idx + 2]
                         }
+                        // Painted colours (Bambu/Orca/QIDI, then PrusaSlicer).
+                        val code = a.getValue("paint_color") ?: a.getValue("slic3rpe:mmu_segmentation")
+                        if (!code.isNullOrEmpty()) Paint.decode(code, one, paint)
                     }
                     "component" -> current?.components?.add(
                         Comp(attr(a, "path"), a.getValue("objectid") ?: "", a.getValue("transform")?.let(::matrix))
@@ -426,7 +506,10 @@ object ModelReader {
             }
             override fun endElement(uri: String?, local: String?, qName: String) {
                 when (qName.substringAfter(':')) {
-                    "mesh" -> current?.mesh = tris.toArray()
+                    "mesh" -> {
+                        current?.mesh = tris.toArray()
+                        current?.paint = paint.mapValues { it.value.toArray() }
+                    }
                     "object" -> current = null
                 }
             }
@@ -444,6 +527,8 @@ object ModelReader {
         val partExtruder: Map<String, Int> = emptyMap(),
         /** "objectId/partId" -> normal_part, modifier_part, negative_part … */
         val partSubtype: Map<String, String> = emptyMap(),
+        /** "objectId/partId" -> the part's name. */
+        val partNames: Map<String, String> = emptyMap(),
     )
 
     /** model_settings.config: plates (plater_id -> object ids), names, and filaments per object and part. */
@@ -453,6 +538,7 @@ object ModelReader {
         val objExt = HashMap<String, Int>()
         val partExt = HashMap<String, Int>()
         val partSub = HashMap<String, String>()
+        val partNames = HashMap<String, String>()
         val handler = object : DefaultHandler() {
             var inPlate = false
             var inInstance = false
@@ -480,6 +566,7 @@ object ModelReader {
                             !inPlate && o != null && objectDepth == 0 && key == "name" -> names[o] = value
                             !inPlate && o != null && objectDepth == 0 && key == "extruder" -> value.toIntOrNull()?.let { objExt[o] = it }
                             !inPlate && o != null && objectDepth > 0 && key == "extruder" -> value.toIntOrNull()?.let { partExt["$o/$partId"] = it }
+                            !inPlate && o != null && objectDepth > 0 && key == "name" && value.isNotBlank() -> partNames["$o/$partId"] = value
                         }
                     }
                 }
@@ -494,7 +581,7 @@ object ModelReader {
             }
         }
         newParser().parse(ByteArrayInputStream(data), handler)
-        return SettingsInfo(plates, names, objExt, partExt, partSub)
+        return SettingsInfo(plates, names, objExt, partExt, partSub, partNames)
     }
 
     private fun newParser() = SAXParserFactory.newInstance().apply { isNamespaceAware = false }.newSAXParser()

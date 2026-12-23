@@ -148,6 +148,12 @@ data class SliceSettings(
         put("machine_extruders_share_nozzle", true)
         put("machine_extruders_shared_nozzle_initial_retraction", 0.0)
         put("prime_tower_enable", false)  // QIDI flushes into the waste chute instead
+        // Overlapping parts: the first (painted colours) win and are cut out of the rest, every layer.
+        put("carve_multiple_volumes", true)
+        // Skirt in the first filament only: CuraEngine otherwise tops up a skirt in every
+        // filament to a minimum length, a Box filament change on layer 1 for each.
+        if (extruders > 1) put("skirt_brim_minimal_length", 0.0)
+        put("alternate_carve_order", false)
         put("switch_extruder_retraction_amount", 0.0)
         put("switch_extruder_extra_prime_amount", 0.0)
         // Machine: QIDI Q2C, Klipper (Marlin-style G-code), relative extrusion like QIDI Studio.
@@ -295,3 +301,30 @@ private val Q2C_END = listOf(
     "M104 S0",
     "PRINT_END",
 )
+
+/** Starting temperatures, flow and fan for each filament family. */
+class FilamentPreset(val name: String, val nozzle: Int, val bed: Int, val flow: Double, val fan: Int) {
+    fun applyTo(s: SliceSettings) = s.copy(
+        filament = name, nozzleTemp = nozzle, firstLayerNozzleTemp = nozzle, bedTemp = bed,
+        firstLayerBedTemp = bed, maxFlow = flow, fan = fan,
+    )
+}
+
+object FilamentPresets {
+    val ALL = listOf(
+        FilamentPreset("PLA", 220, 60, 21.0, 100),
+        FilamentPreset("PETG", 250, 80, 12.0, 40),
+        FilamentPreset("ABS", 260, 100, 18.0, 20),
+        FilamentPreset("ASA", 260, 100, 18.0, 20),
+        FilamentPreset("TPU", 230, 50, 3.6, 100),
+    )
+
+    /** Family of a Box material name ("PLA Silk" → "PLA", "PETG-CF" → "PETG-CF"). */
+    fun family(material: String): String = material.trim().substringBefore(' ').uppercase().ifEmpty { "PLA" }
+
+    /** The preset for a material, by its family ("PLA-CF" uses PLA's). */
+    fun forType(material: String): FilamentPreset? {
+        val f = family(material)
+        return ALL.firstOrNull { f == it.name } ?: ALL.firstOrNull { f.startsWith(it.name + "-") }
+    }
+}

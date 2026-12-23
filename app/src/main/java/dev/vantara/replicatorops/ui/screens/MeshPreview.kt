@@ -52,7 +52,7 @@ fun MeshPreview(
     onPick: ((MeshRenderer.Pick) -> Unit)? = null,
 ) {
     val s = LocalLcars.current
-    val renderer = remember(plate) { plate?.let { MeshRenderer(it.triangles) } }
+    val renderer = remember(plate) { plate?.let { MeshRenderer.forPlate(it) } }
     // A new plate starts framed.
     var turn by remember(plate) { mutableFloatStateOf(-0.6f) }
     var tilt by remember(plate) { mutableFloatStateOf(0.95f) }

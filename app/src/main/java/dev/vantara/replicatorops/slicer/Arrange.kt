@@ -72,6 +72,7 @@ object Arrange {
         val dy = bedD / 2 - (b.minOf { it[1] } + b.maxOf { it[3] }) / 2
         return objects.map { it.copy(x = it.x + dx, y = it.y + dy) }
     }
+
     /** Most copies "Fill plate" will make, and the most triangles the plate may hold (the phone's memory). */
     const val MAX_COPIES = 200
     const val MAX_TRIANGLES = 3_000_000

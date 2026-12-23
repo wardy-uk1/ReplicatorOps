@@ -4,6 +4,18 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.5.0
+- Slicer: new Resize panel for the selected object: type a percentage, drag a slider (10–400%), or type exact width, depth and height in mm. Unlock it to stretch one axis; "Same size for all" copies the size to every object. The printed size in mm shows under its name
+- Slicer: Sync Box, as in QIDI Studio: the Box slots become the model's filaments with their type and colour, each fed from its own slot, and temperatures follow the filament type. Runs by itself when you load a model, and there's a Sync Box button on the Filament check when you start a print
+- Slicer: parts inside one object can each have their own filament. Tap an object for its parts list, or tap a part in the 3D view to find it in the list
+- Slicer: colours painted in Bambu Studio, OrcaSlicer, QIDI Studio or PrusaSlicer now print in their colours, and each can go to a different filament or Box slot
+- Slicer: the 3D preview shows each part and painted colour in its filament's colour (and the picture sent to the printer matches). Paint on thin walls stops under half-way through, so it doesn't show on the other side
+- Multi-colour prints no longer make an extra filament change on the first layer just for the skirt
+- New Conduit flush on the Control screen to push filament through the nozzle (Set amount, Until stop or Pulse). Needs nozzle_clear.cfg on the printer, attached to this release
+- New PADD mode (Config): turns a spare tablet into a dedicated Replicator console that keeps the screen on and pins the app
+- New Display Matrix screen: LCARS wallpaper and lock screen art drawn to fit your screen
+- If the app ever closes unexpectedly, it shows a malfunction report next time with a Share button
+
 ## 2.4.2 · Stardate 202607.12
 - Fixed: a file sent again under the same name kept showing its old picture (the app reused the saved copy). Files now always show the newest picture
 

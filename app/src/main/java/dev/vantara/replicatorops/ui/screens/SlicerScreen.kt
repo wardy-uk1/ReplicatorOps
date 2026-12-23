@@ -102,7 +102,7 @@ fun SlicerScreen(vm: AppViewModel) {
         @Composable
         fun Preview(mod: Modifier) {
             Box(mod.clip(RoundedCornerShape(14.dp)).border(2.dp, if (laying) s.accent else s.frameAlt, RoundedCornerShape(14.dp))) {
-                MeshPreview(model?.second, status, busyStatus, Modifier.fillMaxSize(), onPick = if (laying && !busy) vm::layOnFace else null)
+                MeshPreview(model?.second, status, busyStatus, Modifier.fillMaxSize(), onPick = if (busy) null else if (laying) vm::layOnFace else vm::pickPart)
                 if (laying) LcarsLabel("Tap the face to put on the bed", color = s.accent, size = 14.sp, bold = true,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
             }
@@ -273,14 +273,7 @@ private fun ActionBar(vm: AppViewModel, state: SliceState, model: Pair<ModelFile
 
 // ---- Settings sections ------------------------------------------------------------------
 
-private class FilamentPreset(val name: String, val nozzle: Int, val bed: Int, val flow: Double, val fan: Int)
-private val FILAMENTS = listOf(
-    FilamentPreset("PLA", 220, 60, 21.0, 100),
-    FilamentPreset("PETG", 250, 80, 12.0, 40),
-    FilamentPreset("ABS", 260, 100, 18.0, 20),
-    FilamentPreset("ASA", 260, 100, 18.0, 20),
-    FilamentPreset("TPU", 230, 50, 3.6, 100),
-)
+private val FILAMENTS = dev.vantara.replicatorops.slicer.FilamentPresets.ALL
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -292,8 +285,7 @@ private fun SettingsSections(cfg: SliceSettings, enabled: Boolean, onChange: (Sl
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FILAMENTS.forEach { f ->
                 LcarsChip(f.name, selected = cfg.filament.equals(f.name, true)) {
-                    set(cfg.copy(filament = f.name, nozzleTemp = f.nozzle, firstLayerNozzleTemp = f.nozzle, bedTemp = f.bed,
-                        firstLayerBedTemp = f.bed, maxFlow = f.flow, fan = f.fan))
+                    set(f.applyTo(cfg))
                 }
             }
         }
