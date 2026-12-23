@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.26
+## 2.2.0-beta.26 · Stardate 202623.12
 - Slicer: the 3D preview now shows each part and painted colour in its filament's colour (and the picture sent to the printer matches)
 - Painted colours on thin walls now stop under half-way through the wall, so they don't show through on the other side
 
