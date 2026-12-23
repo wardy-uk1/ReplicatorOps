@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.28
+## 2.2.0-beta.28 · Stardate 202623.12
 - Camera: sharper picture when you zoom in. The image is now enlarged smoothly instead of going blocky, JPEG blocks and speckle are smoothed away while edges stay crisp, and fine detail is lightly sharpened (Android 13 and newer)
 
 ## 2.2.0-beta.27 · Stardate 202623.12
