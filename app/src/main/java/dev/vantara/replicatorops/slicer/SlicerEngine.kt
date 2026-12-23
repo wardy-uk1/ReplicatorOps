@@ -127,7 +127,7 @@ class SlicerEngine(context: Context) {
         }
 
         progress(model, plate, "Writing G-code", 96)
-        val mesh = runCatching { MeshRenderer(plate.triangles) }.getOrNull()
+        val mesh = runCatching { MeshRenderer.forPlate(plate) }.getOrNull()
         val thumb = runCatching { mesh?.thumbnailBase64(300) }.getOrNull()
         val small = runCatching { mesh?.thumbnailBase64(96) }.getOrNull()
         val target = File(work, "$base.gcode")

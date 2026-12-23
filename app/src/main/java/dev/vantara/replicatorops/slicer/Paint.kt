@@ -18,6 +18,9 @@ object Paint {
     /** Default depth of a painted colour under the surface (mm): enough for walls and top/bottom skins. */
     const val DEPTH = 1.0f
 
+    /** Thinnest a painted colour goes, even on a very thin wall (mm). */
+    const val MIN_DEPTH = 0.15f
+
     /**
      * Splits triangle [v] (x,y,z × 3) by the paint [code] into (state, triangle) leaves.
      * Leaves with state 0 are left out. Returns an empty list if the code is malformed.
@@ -91,7 +94,7 @@ object Paint {
      * surface on top, the same surface moved [depth] mm inwards underneath, and walls around
      * the edges of each painted patch.
      */
-    fun shell(t: FloatArray, depth: Float = DEPTH): FloatArray {
+    fun shell(t: FloatArray, depth: Float = DEPTH, solid: Thickness? = null): FloatArray {
         val count = t.size / 9
         if (count == 0) return FloatArray(0)
         fun key(i: Int): Long {
@@ -112,12 +115,23 @@ object Paint {
                 acc[0] += nx; acc[1] += ny; acc[2] += nz
             }
         }
+        // How deep the colour goes at each vertex: [depth], but under half the wall's thickness
+        // there, so it never comes through on the other side of a thin wall.
+        val depthAt = HashMap<Long, Float>()
+        fun depthOf(f: Int, k: Int, nx: Double, ny: Double, nz: Double): Float = depthAt.getOrPut(keys[f * 3 + k]) {
+            if (solid == null) depth else {
+                val b = f * 9 + k * 3
+                val wall = solid.along(t[b], t[b + 1], t[b + 2], -nx.toFloat(), -ny.toFloat(), -nz.toFloat(), depth * 2.5f)
+                if (wall == null) depth else (wall * 0.45f).coerceIn(MIN_DEPTH, depth)
+            }
+        }
         fun inner(f: Int, k: Int): FloatArray {
             val b = f * 9 + k * 3
             val nn = normals[keys[f * 3 + k]]!!
             val l = sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).takeIf { it > 1e-12 } ?: 1.0
+            val d = depthOf(f, k, nn[0] / l, nn[1] / l, nn[2] / l)
             return floatArrayOf(
-                (t[b] - depth * nn[0] / l).toFloat(), (t[b + 1] - depth * nn[1] / l).toFloat(), (t[b + 2] - depth * nn[2] / l).toFloat(),
+                (t[b] - d * nn[0] / l).toFloat(), (t[b + 1] - d * nn[1] / l).toFloat(), (t[b + 2] - d * nn[2] / l).toFloat(),
             )
         }
         // Edges used both ways inside the patch aren't on its border.
@@ -145,5 +159,82 @@ object Paint {
             }
         }
         return out.toArray()
+    }
+
+    /**
+     * Wall thickness of a solid mesh: how far a ray from a point on its surface travels inside
+     * before it comes out the other side. Triangles go in a grid of [cell] mm boxes; only
+     * short rays are cast, so only a few boxes are looked at.
+     */
+    class Thickness(private val tris: FloatArray, private val cell: Float = 2f) {
+        private val grid = HashMap<Long, IntArrayList>()
+        private val big = IntArrayList()
+
+        private fun key(ix: Int, iy: Int, iz: Int): Long =
+            ((ix.toLong() and 0x1FFFFF) shl 42) or ((iy.toLong() and 0x1FFFFF) shl 21) or (iz.toLong() and 0x1FFFFF)
+
+        init {
+            for (t in 0 until tris.size / 9) {
+                val b = t * 9
+                var x0 = tris[b]; var x1 = x0; var y0 = tris[b + 1]; var y1 = y0; var z0 = tris[b + 2]; var z1 = z0
+                for (v in 1 until 3) {
+                    val x = tris[b + v * 3]; val y = tris[b + v * 3 + 1]; val z = tris[b + v * 3 + 2]
+                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z
+                }
+                val ax = (x0 / cell).toInt() - (if (x0 < 0) 1 else 0)
+                val bx = (x1 / cell).toInt(); val ay = (y0 / cell).toInt() - (if (y0 < 0) 1 else 0); val by = (y1 / cell).toInt()
+                val az = (z0 / cell).toInt() - (if (z0 < 0) 1 else 0); val bz = (z1 / cell).toInt()
+                val cells = (bx - ax + 1).toLong() * (by - ay + 1) * (bz - az + 1)
+                if (cells > 512) { big.add(t); continue }
+                for (ix in ax..bx) for (iy in ay..by) for (iz in az..bz) grid.getOrPut(key(ix, iy, iz)) { IntArrayList() }.add(t)
+            }
+        }
+
+        /** Distance along unit direction (dx, dy, dz) from (px, py, pz) to the next surface, up to [max] mm, or null. */
+        fun along(px: Float, py: Float, pz: Float, dx: Float, dy: Float, dz: Float, max: Float): Float? {
+            val seen = HashSet<Int>()
+            var best = Float.MAX_VALUE
+            fun test(t: Int) {
+                if (!seen.add(t)) return
+                hit(t, px, py, pz, dx, dy, dz)?.let { if (it > 0.02f && it < best) best = it }
+            }
+            for (i in 0 until big.size) test(big[i])
+            // Boxes along the ray (stepping half a box at a time).
+            val steps = (max / (cell / 2)).toInt() + 1
+            for (sIdx in 0..steps) {
+                val d = sIdx * cell / 2
+                if (d > best) break
+                val x = px + dx * d; val y = py + dy * d; val z = pz + dz * d
+                val ix = (x / cell).toInt() - (if (x < 0) 1 else 0); val iy = (y / cell).toInt() - (if (y < 0) 1 else 0); val iz = (z / cell).toInt() - (if (z < 0) 1 else 0)
+                for (ox in -1..1) for (oy in -1..1) for (oz in -1..1) grid[key(ix + ox, iy + oy, iz + oz)]?.let { l -> for (i in 0 until l.size) test(l[i]) }
+            }
+            return best.takeIf { it <= max }
+        }
+
+        /** Möller–Trumbore: distance to triangle [t] along the ray, or null. */
+        private fun hit(t: Int, px: Float, py: Float, pz: Float, dx: Float, dy: Float, dz: Float): Float? {
+            val b = t * 9
+            val e1x = tris[b + 3] - tris[b]; val e1y = tris[b + 4] - tris[b + 1]; val e1z = tris[b + 5] - tris[b + 2]
+            val e2x = tris[b + 6] - tris[b]; val e2y = tris[b + 7] - tris[b + 1]; val e2z = tris[b + 8] - tris[b + 2]
+            val hx = dy * e2z - dz * e2y; val hy = dz * e2x - dx * e2z; val hz = dx * e2y - dy * e2x
+            val a = e1x * hx + e1y * hy + e1z * hz
+            if (kotlin.math.abs(a) < 1e-9f) return null
+            val f = 1f / a
+            val sx = px - tris[b]; val sy = py - tris[b + 1]; val sz = pz - tris[b + 2]
+            val u = f * (sx * hx + sy * hy + sz * hz)
+            if (u < 0f || u > 1f) return null
+            val qx = sy * e1z - sz * e1y; val qy = sz * e1x - sx * e1z; val qz = sx * e1y - sy * e1x
+            val v = f * (dx * qx + dy * qy + dz * qz)
+            if (v < 0f || u + v > 1f) return null
+            return f * (e2x * qx + e2y * qy + e2z * qz)
+        }
+    }
+
+    /** Growable int list (no boxing). */
+    class IntArrayList {
+        private var data = IntArray(4)
+        var size = 0; private set
+        fun add(v: Int) { if (size == data.size) data = data.copyOf(size * 2); data[size++] = v }
+        operator fun get(i: Int) = data[i]
     }
 }

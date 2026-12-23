@@ -358,8 +358,10 @@ object ModelReader {
             }
             val solid = out.filter { it.triangles.isNotEmpty() }.mapIndexed { i, p -> if (p.name == null) Part(p.triangles, p.filament, name = "Part ${i + 1}") else p }
             // Painted colours: a thin shell under each, in that filament.
+            // The object's own surfaces, to keep each colour within half of a thin wall.
+            val thickness = if (paint.isEmpty()) null else Paint.Thickness(Geometry.concat(solid.map { it.triangles }))
             val shells = paint.entries.sortedBy { it.key }.mapNotNull { (state, tris) ->
-                val shell = Paint.shell(Geometry.concat(tris))
+                val shell = Paint.shell(Geometry.concat(tris), solid = thickness)
                 if (shell.isEmpty()) null else Part(shell, state - 1, painted = true, name = "Painted colour $state")
             }
             return solid + shells

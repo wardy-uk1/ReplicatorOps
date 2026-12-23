@@ -170,6 +170,16 @@ class CuraSlicingTest {
         assertEquals(20f, zs.max(), 0.001f)
     }
 
+    @Test fun paintStaysInsideThinWalls() {
+        // A 0.8 mm plate painted on top: the colour goes under half-way, not through to the bottom.
+        val plate = box(listOf(floatArrayOf(0f, 0f, 0f, 20f, 20f, 0.8f)))
+        val top = (0 until plate.size / 9).filter { f -> (0 until 3).all { k -> plate[f * 9 + k * 3 + 2] == 0.8f } }
+            .flatMap { f -> plate.copyOfRange(f * 9, f * 9 + 9).toList() }.toFloatArray()
+        val shell = Paint.shell(top, solid = Paint.Thickness(plate))
+        val low = (2 until shell.size step 3).minOf { shell[it] }
+        assertTrue("$low", low > 0.4f && low < 0.5f)
+    }
+
     @Test fun paintedTopPrintsInItsOwnFilament() {
         table()
         assumeTrue("CURA_ENGINE not set", engine?.canExecute() == true)

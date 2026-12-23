@@ -17,7 +17,16 @@ import kotlin.math.sqrt
  * preview works on every phone (no WebGL needed). Orthographic camera orbiting the
  * model: [turn] around the vertical axis, [tilt] from straight down (0) to side-on (π/2).
  */
-class MeshRenderer(private val tris: FloatArray) {
+class MeshRenderer(
+    private val tris: FloatArray,
+    /** Colour (RGB) of each triangle, e.g. its filament's; null = [draw]'s base colour for all. */
+    private val tint: IntArray? = null,
+    /**
+     * Triangles drawn in front of others at the same depth (painted colours, which lie on the
+     * model's own surface), or null.
+     */
+    private val front: BooleanArray? = null,
+) {
     private val count = tris.size / 9
     private val minX: Float; private val maxX: Float
     private val minY: Float; private val maxY: Float
@@ -55,6 +64,9 @@ class MeshRenderer(private val tris: FloatArray) {
             shade[t] = 0.35f + 0.65f * kotlin.math.abs(nx * lx + ny * ly + nz * lz)
         }
     }
+
+    /** How far in front painted triangles are drawn (mm): enough to beat the surface under them. */
+    private val frontBias: Float get() = max(0.4f, radius * 0.004f)
 
     /** Model centre (x, y) and the radius that frames it. */
     val cx: Float get() = (minX + maxX) / 2
@@ -96,13 +108,14 @@ class MeshRenderer(private val tris: FloatArray) {
             val my = (tris[b + 1] + tris[b + 4] + tris[b + 7]) / 3 - cy
             val mz = (tris[b + 2] + tris[b + 5] + tris[b + 8]) / 3 - midZ
             val yr = mx * st + my * ct
-            val depth = yr * sT - mz * cT  // larger = further away
+            var depth = yr * sT - mz * cT  // larger = further away
+            if (front != null && front[t]) depth -= frontBias
             // Float bits → an Int that sorts the same way as the float.
             val bits = java.lang.Float.floatToIntBits(depth).let { if (it < 0) it xor 0x7FFFFFFF else it }
             keys[t] = (bits.toLong() shl 32) or t.toLong()
         }
         keys.sort()
-        val r = Color.red(base); val g = Color.green(base); val bl = Color.blue(base)
+        val baseR = Color.red(base); val baseG = Color.green(base); val baseB = Color.blue(base)
         var vi = 0; var ci = 0
         for (k in count - 1 downTo 0) {
             val t = (keys[k] and 0xFFFFFFFFL).toInt()
@@ -112,6 +125,10 @@ class MeshRenderer(private val tris: FloatArray) {
                 verts[vi++] = px(x, y); verts[vi++] = py(x, y, z)
             }
             val sh = shade[t]
+            val tc = tint?.getOrNull(t)
+            val r = if (tc != null) Color.red(tc) else baseR
+            val g = if (tc != null) Color.green(tc) else baseG
+            val bl = if (tc != null) Color.blue(tc) else baseB
             val c = Color.rgb((r * sh).toInt().coerceIn(0, 255), (g * sh).toInt().coerceIn(0, 255), (bl * sh).toInt().coerceIn(0, 255))
             colors[ci++] = c; colors[ci++] = c; colors[ci++] = c
         }
@@ -176,6 +193,37 @@ class MeshRenderer(private val tris: FloatArray) {
         for (i in 0 until 4) {
             val (ax, ay) = corners[i]; val (bx, by) = corners[(i + 1) % 4]
             canvas.drawLine(px(ax, ay), py(ax, ay, 0f), px(bx, by), py(bx, by, 0f), edge)
+        }
+    }
+
+    companion object {
+        /** Default model colour when a filament's colour isn't known. */
+        const val GOLD = 0xFFFFCC66.toInt()
+
+        /**
+         * A renderer for [plate] with each part in its filament's colour and painted colours
+         * drawn over the surface they're painted on.
+         */
+        fun forPlate(plate: Plate, colourOf: (Int) -> Long? = { f -> plate.filaments.getOrNull(f)?.color }): MeshRenderer {
+            val n = plate.triangles.size / 9
+            val tint = IntArray(n)
+            val front = BooleanArray(n)
+            var t = 0
+            val cache = HashMap<Int, Int>()
+            for (o in plate.objects) for (p in o.parts) {
+                val c = cache.getOrPut(p.filament) { visible(colourOf(p.filament)?.toInt() ?: GOLD) }
+                repeat(p.triangles.size / 9) { if (t < n) { tint[t] = c; front[t] = p.painted; t++ } }
+            }
+            return MeshRenderer(plate.triangles, tint, front)
+        }
+
+        /** Very dark colours are lifted a little so they show on the black background. */
+        fun visible(c: Int): Int {
+            val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+            val lum = 0.3 * r + 0.59 * g + 0.11 * b
+            if (lum >= 55) return c
+            val lift = 55 - lum.toInt()
+            return Color.rgb((r + lift).coerceAtMost(255), (g + lift).coerceAtMost(255), (b + lift).coerceAtMost(255))
         }
     }
 

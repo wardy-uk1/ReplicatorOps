@@ -4,6 +4,10 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.26
+- Slicer: the 3D preview now shows each part and painted colour in its filament's colour (and the picture sent to the printer matches)
+- Painted colours on thin walls now stop under half-way through the wall, so they don't show through on the other side
+
 ## 2.2.0-beta.25 · Stardate 202619.12
 - Slicer: parts inside one object can each have their own filament. Tap an object for its parts list, or tap a part in the 3D view to find it in the list
 - Slicer: colours painted on a model in Bambu Studio, OrcaSlicer, QIDI Studio or PrusaSlicer now print in their colours. Each painted colour shows in the parts list, where you can send it to a different filament or Box slot
