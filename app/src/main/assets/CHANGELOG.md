@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.30
+## 2.2.0-beta.30 · Stardate 202624.12
 - Control: Klipper restart and Firmware restart buttons, above Emergency stop (they're still in Config too). During a print they ask first
 
 ## 2.2.0-beta.29 · Stardate 202623.12
