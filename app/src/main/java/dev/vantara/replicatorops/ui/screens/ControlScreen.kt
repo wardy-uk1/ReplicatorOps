@@ -221,6 +221,19 @@ fun ControlScreen(vm: AppViewModel) {
             }
         }
 
+        LcarsSectionHeader("Restart", color = s.nav[0])
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LcarsButton("Klipper restart", color = s.nav[0], enabled = p.online, modifier = Modifier.weight(1f)) {
+                if (p.isBusy) confirm = "klipper" else vm.klipperRestart()
+            }
+            LcarsButton("Firmware restart", color = s.nav[3], enabled = p.online, modifier = Modifier.weight(1f)) {
+                if (p.isBusy) confirm = "firmware" else vm.firmwareRestart()
+            }
+        }
+        LcarsLabel(
+            "Klipper restart reloads printer.cfg. Firmware restart also resets the printer's boards (use it after an error or shutdown).",
+            color = s.hint, size = 12.sp, maxLines = 3,
+        )
         LcarsSectionHeader("Emergency", color = s.alert)
         LcarsButton("Emergency stop", color = s.alert, enabled = p.online, sound = Chirp::alert, modifier = Modifier.fillMaxWidth()) {
             confirm = "estop"
@@ -246,6 +259,17 @@ fun ControlScreen(vm: AppViewModel) {
             text = "Klipper will shut down immediately and any print will be lost.",
             confirmLabel = "Stop",
             onConfirm = { confirm = null; vm.emergencyStop() },
+            onDismiss = { confirm = null },
+        )
+        "klipper", "firmware" -> LcarsConfirm(
+            title = "Restart during a print?",
+            text = "A print is running. Restarting ${if (confirm == "klipper") "Klipper" else "the firmware"} will stop it and it can't be resumed.",
+            confirmLabel = "Restart",
+            onConfirm = {
+                val kind = confirm
+                confirm = null
+                if (kind == "klipper") vm.klipperRestart() else vm.firmwareRestart()
+            },
             onDismiss = { confirm = null },
         )
     }
