@@ -85,8 +85,10 @@ fun StatusScreen(vm: AppViewModel) {
         }
         if (p.fans.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
+            p.fans.chunked(3).forEachIndexed { row, three ->
+            if (row > 0) Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                p.fans.take(3).forEach { f ->
+                three.forEach { f ->
                     Row(
                         Modifier.weight(1f).height(30.dp)
                             .border(2.dp, s.nav[1], RoundedCornerShape(percent = 50)),
@@ -98,6 +100,8 @@ fun StatusScreen(vm: AppViewModel) {
                         LcarsLabel("${(f.speed * 100).toInt()}%", color = s.text, size = 13.sp)
                     }
                 }
+                repeat(3 - three.size) { Spacer(Modifier.weight(1f)) }
+            }
             }
         }
 

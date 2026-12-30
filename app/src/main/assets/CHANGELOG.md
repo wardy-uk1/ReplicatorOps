@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.32
+- Status: the fan row now shows the Hotend fan (and the board fan, if the printer has one). The second "Part" fan, which was a duplicate that always read 0%, is gone. Fans that don't fit in one row go onto a second row instead of being left out
+
 ## 2.2.0-beta.31 · Stardate 202630.12
 - Filament swaps: during a print with several filaments, Status shows when the printer is changing filament, from which slot to which ("Slot 1 PLA White → Slot 3 PLA Red", with colour dots), and the step it's on: Cut, Unload, Load, Purge
 - Shows which swap it is ("swap 12 of 48"), and between swaps how many are done and the layer of the next one
