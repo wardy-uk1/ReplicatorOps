@@ -356,12 +356,12 @@ class MoonrakerClient(
             // QIDI drives the part fan as fan_generic cooling_fan and leaves [fan] at 0%,
             // so only show [fan] when there's no cooling_fan.
             val qidiPart = o.keys.any { it.startsWith("fan_generic ") && "cooling" in it && "aux" !in it }
-            if (!qidiPart) o["fan"]?.let { add(Fan("fan", "Part", it.d("speed") ?: 0.0)) }
+            if (!qidiPart) o["fan"]?.let { add(Fan("fan", "Cooling", it.d("speed") ?: 0.0)) }
             o.keys.filter { it.startsWith("fan_generic ") }.sorted().forEach { key ->
                 val short = key.removePrefix("fan_generic ")
                 val label = when {
                     "aux" in short -> "Aux"
-                    "cooling" in short -> "Part"
+                    "cooling" in short -> "Cooling"
                     "chamber" in short || "circulation" in short -> "Chamber"
                     "exhaust" in short -> "Exhaust"
                     else -> pretty(short)
@@ -741,7 +741,7 @@ class MoonrakerClient(
 
     companion object {
         private val SLOT_KEY = Regex("slot_?[0-3]")
-        private val FAN_ORDER = listOf("Part", "Hotend", "Aux", "Chamber", "Exhaust", "Board")
+        private val FAN_ORDER = listOf("Cooling", "Hotend", "Aux", "Chamber", "Exhaust", "Board")
         private val LOADED_SLOT = Regex("""^slot(\d+)$""")
         private val TOOL_VAR = Regex("""^value_t(\d+)$""")
         private val VIDEO_EXT = listOf(".mp4", ".mkv", ".webm", ".avi", ".mov")

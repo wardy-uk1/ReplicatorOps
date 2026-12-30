@@ -59,7 +59,7 @@ class ScreenSizesTest {
             Heater("heater_generic chamber", "chamber", "Chamber", 34.1, 0.0),
         ),
         partFan = 1.0,
-        fans = listOf(Fan("fan_generic cooling_fan", "Part", 1.0), Fan("fan_generic auxiliary_fan", "Aux", 0.3)),
+        fans = listOf(Fan("fan_generic cooling_fan", "Cooling", 1.0), Fan("fan_generic auxiliary_fan", "Aux", 0.3)),
         homedAxes = "xyz",
         position = listOf(120.0, 98.0, 11.4),
         box = BoxState(

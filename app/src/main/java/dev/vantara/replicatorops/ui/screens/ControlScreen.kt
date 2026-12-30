@@ -122,7 +122,7 @@ fun ControlScreen(vm: AppViewModel) {
             var fanPct by remember { mutableFloatStateOf((fan * 100).toFloat()) }
             LaunchedEffect(fan) { fanPct = (fan * 100).toFloat() }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LcarsLabel("Part fan", color = s.accent2, size = 16.sp, modifier = Modifier.weight(1f))
+                LcarsLabel("Cooling fan", color = s.accent2, size = 16.sp, modifier = Modifier.weight(1f))
                 LcarsLabel("${fanPct.toInt()}%", color = s.text, size = 20.sp)
             }
             Slider(
@@ -135,7 +135,7 @@ fun ControlScreen(vm: AppViewModel) {
             )
         }
         // Air system: every other fan the printer reports (aux, chamber circulation, exhaust…).
-        p.fans.filter { it.label != "Part" && it.objectName.startsWith("fan_generic ") }.forEach { f ->
+        p.fans.filter { it.label != "Cooling" && it.objectName.startsWith("fan_generic ") }.forEach { f ->
             var pct by remember(f.objectName) { mutableFloatStateOf((f.speed * 100).toFloat()) }
             LaunchedEffect(f.speed) { pct = (f.speed * 100).toFloat() }
             Row(verticalAlignment = Alignment.CenterVertically) {

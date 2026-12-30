@@ -295,7 +295,7 @@ private fun SettingsSections(cfg: SliceSettings, enabled: Boolean, onChange: (Sl
         Stepper("Bed", "${cfg.bedTemp}°", enabled,
             { set(cfg.copy(bedTemp = (cfg.bedTemp - 5).coerceAtLeast(0), firstLayerBedTemp = (cfg.firstLayerBedTemp - 5).coerceAtLeast(0))) },
             { set(cfg.copy(bedTemp = (cfg.bedTemp + 5).coerceAtMost(110), firstLayerBedTemp = (cfg.firstLayerBedTemp + 5).coerceAtMost(110))) })
-        Stepper("Part fan", "${cfg.fan}%", enabled,
+        Stepper("Cooling fan", "${cfg.fan}%", enabled,
             { set(cfg.copy(fan = (cfg.fan - 10).coerceAtLeast(0))) }, { set(cfg.copy(fan = (cfg.fan + 10).coerceAtMost(100))) })
     }
 

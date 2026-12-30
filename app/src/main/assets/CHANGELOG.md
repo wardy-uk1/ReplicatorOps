@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.33
+- The part fan is now called the Cooling fan (Status, Control and the Slicer), so it's clearer which fan it is: it cools the plastic as it's printed
+
 ## 2.2.0-beta.32 · Stardate 202630.12
 - Status: the fan row now shows the Hotend fan (and the board fan, if the printer has one). The second "Part" fan, which was a duplicate that always read 0%, is gone. Fans that don't fit in one row go onto a second row instead of being left out
 
