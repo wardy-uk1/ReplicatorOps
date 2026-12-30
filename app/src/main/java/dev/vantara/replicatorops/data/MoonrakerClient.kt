@@ -282,6 +282,25 @@ class MoonrakerClient(
         }
         _state.update { derive(it, snapshot) }
         estimateFor(_state.value.filename)
+        updateSwap()
+    }
+
+    /** Works out which filament swap (if any) the printer is in, from its place in the file. */
+    private fun updateSwap() {
+        val st = _state.value
+        val ep = endpoint
+        val file = st.filename?.takeIf { st.isBusy }
+        if (file == null || ep == null) {
+            if (st.swap != null) _state.update { it.copy(swap = null) }
+            return
+        }
+        val index = SwapIndexes.get(SwapIndexes.keyOf(ep, file))
+        if (index == null) {
+            SwapIndexes.ensure(scope, http, ep, file) { updateSwap() }
+            return
+        }
+        val now = if (index.swaps.isEmpty()) null else index.status(st.filePosition)
+        if (now != st.swap) _state.update { it.copy(swap = now) }
     }
 
     /** File whose slicer estimate we have (or are fetching). */

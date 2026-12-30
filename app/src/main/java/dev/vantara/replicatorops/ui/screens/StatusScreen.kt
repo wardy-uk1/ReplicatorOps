@@ -137,6 +137,10 @@ fun StatusScreen(vm: AppViewModel) {
                     }
                 }
             }
+            if (p.isBusy && p.swap != null) {
+                Spacer(Modifier.height(8.dp))
+                SwapBanner(p)
+            }
             if (p.isBusy) {
                 Spacer(Modifier.height(8.dp))
                 SpeedModeRow(vm, p)

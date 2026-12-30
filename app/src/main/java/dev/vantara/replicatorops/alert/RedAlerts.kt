@@ -2,6 +2,7 @@ package dev.vantara.replicatorops.alert
 
 import dev.vantara.replicatorops.data.PrinterState
 import dev.vantara.replicatorops.data.SpeedMode
+import dev.vantara.replicatorops.data.SwapText
 import dev.vantara.replicatorops.ui.lcars.formatDuration
 
 /** What a Red Alert notification says. */
@@ -86,7 +87,8 @@ object RedAlerts {
                 val verb = if (p.isPaused) "Paused" else "Replicating"
                 val speed = (p.speedFactor * 100).toInt()
                 val mode = SpeedMode.of(p.speedFactor)?.label ?: "$speed% speed"
-                Watch("$verb $pct%$left", "${name ?: host} · $mode", pct, p.isPaused, p.isPrinting, speed)
+                val swap = p.swap?.let { SwapText.short(it, p.box) }
+                Watch("$verb $pct%$left", swap ?: "${name ?: host} · $mode", pct, p.isPaused, p.isPrinting, speed)
             }
             else -> Watch("Replicator standing by", "Monitoring subspace link to $host", null, false, false)
         }

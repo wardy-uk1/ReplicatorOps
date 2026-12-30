@@ -85,6 +85,8 @@ data class PrinterState(
      * printer's pace can be rescaled straight away when the speed mode changes.
      */
     val paceFactor: Double = 1.0,
+    /** Filament swaps in the file being printed (null until the file has been read). */
+    val swap: SwapStatus? = null,
     val extrudeFactor: Double = 1.0,
     val position: List<Double> = emptyList(),
     val homedAxes: String = "",

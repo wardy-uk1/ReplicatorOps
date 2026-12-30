@@ -4,6 +4,12 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.31
+- Filament swaps: during a print with several filaments, Status shows when the printer is changing filament, from which slot to which ("Slot 1 PLA White → Slot 3 PLA Red", with colour dots), and the step it's on: Cut, Unload, Load, Purge
+- Shows which swap it is ("swap 12 of 48"), and between swaps how many are done and the layer of the next one
+- The print notification and the home screen widget say what the swap is doing too
+- Works with files from QIDI Studio and from the app's own slicer (the app reads the file once when the print starts)
+
 ## 2.2.0-beta.30 · Stardate 202624.12
 - Control: Klipper restart and Firmware restart buttons, above Emergency stop (they're still in Config too). During a print they ask first
 

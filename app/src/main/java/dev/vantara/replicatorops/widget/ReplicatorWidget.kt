@@ -35,6 +35,8 @@ data class WidgetData(
     val left: String?,
     val file: String?,
     val alert: Boolean,
+    /** What the printer is doing in a filament swap, shown instead of the file name. */
+    val swap: String? = null,
 ) {
     companion object {
         fun of(printState: String?, online: Boolean, progress: Double, duration: Double, filename: String?, remaining: Double? = null): WidgetData {
@@ -57,6 +59,7 @@ data class WidgetData(
 
         fun of(p: PrinterState): WidgetData =
             of(if (p.ready) p.printState else null, p.ready, p.progress, p.printDuration, p.filename, p.remainingSeconds)
+                .copy(swap = p.swap?.let { dev.vantara.replicatorops.data.SwapText.short(it, p.box) })
     }
 }
 
@@ -110,7 +113,7 @@ class ReplicatorWidget : AppWidgetProvider() {
             } else {
                 v.setViewVisibility(R.id.widget_progress, View.GONE)
             }
-            val detail = listOfNotNull(d.left, d.file).joinToString(" · ")
+            val detail = d.swap ?: listOfNotNull(d.left, d.file).joinToString(" · ")
             v.setTextViewText(R.id.widget_detail, detail.ifEmpty { "Replicator Ops" })
             v.setViewVisibility(R.id.widget_detail, if (roomy || d.percent == null) View.VISIBLE else View.GONE)
             val open = PendingIntent.getActivity(
