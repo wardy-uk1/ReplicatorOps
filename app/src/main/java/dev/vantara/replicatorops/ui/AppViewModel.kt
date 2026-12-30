@@ -105,7 +105,6 @@ enum class Screen(val label: String) {
     SLICER("Slicer"),
     COMMANDS("Commands"),
     CONFIG("Config"),
-    DISPLAY_MATRIX("Display Matrix"),
     STORES("Stores"),
     LOG("Log"),
     HOLO("Holo Viewer");
@@ -123,7 +122,6 @@ val SIDEBAR_SCREENS: List<Screen> = buildList {
     add(Screen.SLICER) // on-phone slicer (CuraEngine)
     add(Screen.HOLO) // 3D viewer for STL, 3MF, OBJ, STEP, IGES and G-code
     addAll(listOf(Screen.TIMELAPSE, Screen.COMMANDS))
-    add(Screen.DISPLAY_MATRIX) // wallpaper and lock screen
     add(Screen.CONFIG)
 }
 

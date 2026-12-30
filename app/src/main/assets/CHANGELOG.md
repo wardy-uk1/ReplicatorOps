@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.34
+- Removed the Display Matrix tab (LCARS wallpapers). The app no longer asks to set wallpapers
+
 ## 2.2.0-beta.33
 - The part fan is now called the Cooling fan (Status, Control and the Slicer), so it's clearer which fan it is: it cools the plastic as it's printed
 
