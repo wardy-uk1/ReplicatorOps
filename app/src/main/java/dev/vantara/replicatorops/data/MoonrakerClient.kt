@@ -251,6 +251,8 @@ class MoonrakerClient(
                 name.startsWith("temperature_sensor ") ||
                 name.startsWith("temperature_fan ") ||
                 name.startsWith("fan_generic ") ||
+                name.startsWith("heater_fan ") ||
+                name.startsWith("controller_fan ") ||
                 name.startsWith("box") ||
                 name.startsWith("output_pin ") ||
                 name.startsWith("aht20") ||
@@ -351,19 +353,32 @@ class MoonrakerClient(
         }
 
         val fans = buildList {
-            o["fan"]?.let { add(Fan("fan", "Part", it.d("speed") ?: 0.0)) }
+            // QIDI drives the part fan as fan_generic cooling_fan and leaves [fan] at 0%,
+            // so only show [fan] when there's no cooling_fan.
+            val qidiPart = o.keys.any { it.startsWith("fan_generic ") && "cooling" in it && "aux" !in it }
+            if (!qidiPart) o["fan"]?.let { add(Fan("fan", "Cooling", it.d("speed") ?: 0.0)) }
             o.keys.filter { it.startsWith("fan_generic ") }.sorted().forEach { key ->
                 val short = key.removePrefix("fan_generic ")
                 val label = when {
-                    "cooling" in short -> "Part"
                     "aux" in short -> "Aux"
+                    "cooling" in short -> "Cooling"
                     "chamber" in short || "circulation" in short -> "Chamber"
                     "exhaust" in short -> "Exhaust"
                     else -> pretty(short)
                 }
                 add(Fan(key, label, o.getValue(key).d("speed") ?: 0.0))
             }
-        }
+            // Fans Klipper runs by itself: the hotend (heatsink) fan and the board fan.
+            o.keys.filter { it.startsWith("heater_fan ") || it.startsWith("controller_fan ") }.sorted().forEach { key ->
+                val short = key.substringAfter(' ')
+                val label = when {
+                    key.startsWith("controller_fan ") || "board" in short || "mcu" in short -> "Board"
+                    "hotend" in short || "extruder" in short || "nozzle" in short || "heatsink" in short -> "Hotend"
+                    else -> pretty(short)
+                }
+                add(Fan(key, label, o.getValue(key).d("speed") ?: 0.0))
+            }
+        }.sortedBy { FAN_ORDER.indexOf(it.label).let { i -> if (i < 0) FAN_ORDER.size else i } }
         val (box, boxRaw) = parseBox(o)
 
         val displayProgress = display.d("progress")
@@ -726,6 +741,7 @@ class MoonrakerClient(
 
     companion object {
         private val SLOT_KEY = Regex("slot_?[0-3]")
+        private val FAN_ORDER = listOf("Cooling", "Hotend", "Aux", "Chamber", "Exhaust", "Board")
         private val LOADED_SLOT = Regex("""^slot(\d+)$""")
         private val TOOL_VAR = Regex("""^value_t(\d+)$""")
         private val VIDEO_EXT = listOf(".mp4", ".mkv", ".webm", ".avi", ".mov")
