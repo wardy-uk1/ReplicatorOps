@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.6.1
+- Removed the Display Matrix tab (LCARS wallpapers). The app no longer asks to set wallpapers
+
 ## 2.6.0 · Stardate 202630.12
 - New Holo Viewer tab: look at STL, 3MF, OBJ, STEP, IGES and G-code / .gcode.3mf files in 3D in their colours (3MF parts, filaments and painting, OBJ materials or vertex colours, CAD part colours, sliced files by filament). Open from the phone or the printer (also "Holo view" on a file in Files). Drag to turn, two fingers to move and zoom, double-tap to reset; sliced files have a layer slider. Shows the size, lets you hide parts, and can send the model to the Slicer
 - Speed modes: Quiet (50%), Normal (100%), Fast (124%) and Speedy (166%) on Status and Control, with the current one lit. Time left and the finish time ("Finishes 21:40") change straight away. The print notification has Slower and Faster buttons, and you can say "Computer, quiet mode" (or fast, speedy, normal)
