@@ -1,12 +1,14 @@
 package dev.vantara.replicatorops.ui
 
 import dev.vantara.replicatorops.data.PrinterState
+import dev.vantara.replicatorops.data.SpeedMode
 import dev.vantara.replicatorops.ui.lcars.formatDuration
 
 /** Things you can say after tapping the combadge ("Computer, …"). */
 enum class VoiceCommand {
     STATUS, TEMPERATURES, TIME_LEFT, PAUSE, RESUME, ABORT,
-    LIGHTS_ON, LIGHTS_OFF, COOL_DOWN, HOME, NEXT_IN_QUEUE, UNKNOWN,
+    LIGHTS_ON, LIGHTS_OFF, COOL_DOWN, HOME, NEXT_IN_QUEUE,
+    SPEED_QUIET, SPEED_NORMAL, SPEED_FAST, SPEED_SPEEDY, UNKNOWN,
 }
 
 /** One entry in the Commands tab. */
@@ -33,6 +35,10 @@ object Voice {
         CommandInfo(VoiceCommand.LIGHTS_OFF, "Lights off", listOf("lights off", "lights down"), "Turns the case light off."),
         CommandInfo(VoiceCommand.COOL_DOWN, "Cool down", listOf("cool down", "heaters off"), "Turns the nozzle and bed heaters off."),
         CommandInfo(VoiceCommand.HOME, "Home axes", listOf("home", "home all axes"), "Homes X, Y and Z (not during a print)."),
+        CommandInfo(VoiceCommand.SPEED_QUIET, "Quiet mode", listOf("speed quiet", "quiet mode"), "Prints at 50% speed, for quieter running."),
+        CommandInfo(VoiceCommand.SPEED_NORMAL, "Normal mode", listOf("speed normal", "normal mode"), "Prints at 100% speed."),
+        CommandInfo(VoiceCommand.SPEED_FAST, "Fast mode", listOf("speed fast", "fast mode"), "Prints at 124% speed."),
+        CommandInfo(VoiceCommand.SPEED_SPEEDY, "Speedy mode", listOf("speed speedy", "speedy mode", "ludicrous"), "Prints at 166% speed."),
         CommandInfo(VoiceCommand.NEXT_IN_QUEUE, "Next in queue", listOf("next", "engage next"), "Tells you how to start the next queued print."),
     )
 
@@ -42,6 +48,10 @@ object Voice {
             .removePrefix("computer").trim()
         fun has(vararg words: String) = words.any { Regex("\\b$it\\b").containsMatchIn(t) }
         return when {
+            has("quiet", "silent") -> VoiceCommand.SPEED_QUIET
+            has("speedy", "ludicrous", "maximum speed", "max speed") -> VoiceCommand.SPEED_SPEEDY
+            has("fast", "faster", "sport") -> VoiceCommand.SPEED_FAST
+            has("normal", "normal speed", "standard speed") -> VoiceCommand.SPEED_NORMAL
             has("abort", "cancel", "stop replication", "stop print", "stop the print") -> VoiceCommand.ABORT
             has("resume", "continue", "carry on", "unpause") -> VoiceCommand.RESUME
             has("pause", "hold") -> VoiceCommand.PAUSE
@@ -55,6 +65,13 @@ object Voice {
             has("status", "report", "progress", "how is", "how's") -> VoiceCommand.STATUS
             else -> VoiceCommand.UNKNOWN
         }
+    }
+
+    fun speedModeOf(c: VoiceCommand): SpeedMode = when (c) {
+        VoiceCommand.SPEED_QUIET -> SpeedMode.QUIET
+        VoiceCommand.SPEED_FAST -> SpeedMode.FAST
+        VoiceCommand.SPEED_SPEEDY -> SpeedMode.SPEEDY
+        else -> SpeedMode.NORMAL
     }
 
     /** "Replicating, 42 percent complete, 51 minutes remaining. Nozzle 220 degrees, bed 60." */

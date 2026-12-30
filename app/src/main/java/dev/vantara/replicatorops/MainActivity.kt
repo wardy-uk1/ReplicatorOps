@@ -225,6 +225,7 @@ internal fun App(vm: AppViewModel) {
             Screen.FILES -> FilesScreen(vm)
             Screen.TIMELAPSE -> TimelapseScreen(vm)
             Screen.SLICER -> SlicerScreen(vm)
+            Screen.HOLO -> dev.vantara.replicatorops.ui.screens.HoloScreen(vm)
             Screen.COMMANDS -> CommandsScreen(vm)
             Screen.DISPLAY_MATRIX -> dev.vantara.replicatorops.ui.screens.DisplayMatrixScreen(vm)
             Screen.CONFIG -> ConfigScreen(vm)

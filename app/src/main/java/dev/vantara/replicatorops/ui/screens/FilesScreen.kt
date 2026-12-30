@@ -231,6 +231,8 @@ private fun FileDialog(
                     LcarsButton("Retrieve pattern", color = s.nav[1], height = 38.dp) { saver.launch(file.name) }
                     LcarsButton("Add to queue", color = s.nav[2], height = 38.dp) { vm.addToQueue(file.path); onDismiss() }
                 }
+                Spacer(Modifier.height(8.dp))
+                LcarsButton("Holo view", color = s.accent2, height = 38.dp) { vm.openHoloPrinterFile(file.path); onDismiss() }
                 if (!canPrint) {
                     Spacer(Modifier.height(6.dp))
                     LcarsLabel("Replicator busy or not ready", color = s.alert, size = 14.sp)

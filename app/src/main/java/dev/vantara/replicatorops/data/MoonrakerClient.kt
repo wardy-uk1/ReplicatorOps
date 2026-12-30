@@ -282,6 +282,25 @@ class MoonrakerClient(
         }
         _state.update { derive(it, snapshot) }
         estimateFor(_state.value.filename)
+        updateSwap()
+    }
+
+    /** Works out which filament swap (if any) the printer is in, from its place in the file. */
+    private fun updateSwap() {
+        val st = _state.value
+        val ep = endpoint
+        val file = st.filename?.takeIf { st.isBusy }
+        if (file == null || ep == null) {
+            if (st.swap != null) _state.update { it.copy(swap = null) }
+            return
+        }
+        val index = SwapIndexes.get(SwapIndexes.keyOf(ep, file))
+        if (index == null) {
+            SwapIndexes.ensure(scope, http, ep, file) { updateSwap() }
+            return
+        }
+        val now = if (index.swaps.isEmpty()) null else index.status(st.filePosition)
+        if (now != st.swap) _state.update { it.copy(swap = now) }
     }
 
     /** File whose slicer estimate we have (or are fetching). */
@@ -349,7 +368,17 @@ class MoonrakerClient(
 
         val displayProgress = display.d("progress")
         val sdProgress = sd.d("progress")
+        val newDuration = stats.d("print_duration") ?: 0.0
+        val newFactor = gm.d("speed_factor") ?: 1.0
+        val newFile = stats.s("filename")?.takeIf { it.isNotBlank() }
+        // Time-weighted average speed factor over the print. Starts at the current factor
+        // when the print (or our view of it) starts.
+        val pace = if (newFile == null || newFile != prev.filename || newDuration < prev.printDuration || prev.printDuration <= 0.0) newFactor
+            else if (newDuration > prev.printDuration)
+                (prev.paceFactor * prev.printDuration + prev.speedFactor * (newDuration - prev.printDuration)) / newDuration
+            else prev.paceFactor
         return prev.copy(
+            paceFactor = pace,
             printState = stats.s("state") ?: prev.printState,
             filename = stats.s("filename")?.takeIf { it.isNotBlank() },
             progress = displayProgress?.takeIf { it > 0 } ?: sdProgress ?: 0.0,

@@ -104,7 +104,7 @@ fun MeshPreview(
 
 /** Flashing LCARS status in the middle of the viewscreen. */
 @Composable
-private fun Viewscreen(text: String, busy: Boolean, modifier: Modifier) {
+internal fun Viewscreen(text: String, busy: Boolean, modifier: Modifier) {
     val s = LocalLcars.current
     val colour = if (busy) s.accent2 else s.frame
     val blink by rememberInfiniteTransition(label = "viewscreen").animateFloat(

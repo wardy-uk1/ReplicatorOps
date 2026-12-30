@@ -150,7 +150,7 @@ fun CameraView(cam: Webcam?, http: OkHttpClient, apiKey: String?, modifier: Modi
         val f = frame
         when {
             f != null -> ZoomableBox(Modifier.fillMaxSize()) {
-                Image(f, contentDescription = "Printer camera. Pinch to zoom, double-tap to reset.", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                SharpFrame(f, "Printer camera. Pinch to zoom, double-tap to reset.", Modifier.fillMaxSize())
             }
             cam == null -> LcarsLabel("Visual sensors offline", color = s.hint)
             failed -> LcarsLabel("No camera signal", color = s.alert)

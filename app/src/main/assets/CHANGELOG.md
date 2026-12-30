@@ -4,6 +4,13 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.6.0
+- New Holo Viewer tab: look at STL, 3MF, OBJ, STEP, IGES and G-code / .gcode.3mf files in 3D in their colours (3MF parts, filaments and painting, OBJ materials or vertex colours, CAD part colours, sliced files by filament). Open from the phone or the printer (also "Holo view" on a file in Files). Drag to turn, two fingers to move and zoom, double-tap to reset; sliced files have a layer slider. Shows the size, lets you hide parts, and can send the model to the Slicer
+- Speed modes: Quiet (50%), Normal (100%), Fast (124%) and Speedy (166%) on Status and Control, with the current one lit. Time left and the finish time ("Finishes 21:40") change straight away. The print notification has Slower and Faster buttons, and you can say "Computer, quiet mode" (or fast, speedy, normal)
+- Filament swaps: Status shows when the printer is changing filament, from which slot to which, the step (Cut, Unload, Load, Purge) and "swap 12 of 48", and between swaps when the next one is. The notification and home screen widget show it too
+- Camera: sharper picture when zoomed in (Android 13 and newer)
+- Control: Klipper restart and Firmware restart buttons above Emergency stop
+
 ## 2.5.0 · Stardate 202623.12
 - Slicer: new Resize panel for the selected object: type a percentage, drag a slider (10–400%), or type exact width, depth and height in mm. Unlock it to stretch one axis; "Same size for all" copies the size to every object. The printed size in mm shows under its name
 - Slicer: Sync Box, as in QIDI Studio: the Box slots become the model's filaments with their type and colour, each fed from its own slot, and temperatures follow the filament type. Runs by itself when you load a model, and there's a Sync Box button on the Filament check when you start a print

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script src="occt-import-js.js"></script>
+<script src="cad.js"></script>
+<script>
+// Called by the app: reads the file at [url] (STEP or IGES) and hands the triangles back.
+async function importCad(url, kind) {
+  try {
+    const occt = await occtimportjs({ locateFile: (p) => p });
+    const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+    const params = { linearUnit: "millimeter", linearDeflectionType: "bounding_box_ratio", linearDeflection: 0.001, angularDeflection: 0.5 };
+    const result = kind === "iges" ? occt.ReadIgesFile(buf, params) : occt.ReadStepFile(buf, params);
+    const { parts, data } = cadToParts(result);
+    // Floats as base64, in chunks the bridge can take.
+    const bytes = new Uint8Array(data.buffer);
+    Holo.begin(JSON.stringify(parts), bytes.length);
+    const CH = 3 * 1024 * 1024;
+    for (let i = 0; i < bytes.length; i += CH) {
+      let s = ""; const end = Math.min(bytes.length, i + CH);
+      for (let j = i; j < end; j += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(j, Math.min(end, j + 0x8000)));
+      Holo.chunk(btoa(s));
+    }
+    Holo.done();
+  } catch (e) {
+    Holo.fail(String(e && e.message || e));
+  }
+}
+</script></head><body></body></html>
