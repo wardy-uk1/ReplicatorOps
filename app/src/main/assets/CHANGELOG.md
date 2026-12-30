@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.2.0-beta.34
+## 2.2.0-beta.34 · Stardate 202630.12
 - Removed the Display Matrix tab (LCARS wallpapers). The app no longer asks to set wallpapers
 
 ## 2.2.0-beta.33
