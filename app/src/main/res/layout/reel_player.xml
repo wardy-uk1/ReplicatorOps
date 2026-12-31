@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Timelapse player. TextureView so it shows inside dialogs (a SurfaceView stays black there). -->
+<androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    app:surface_type="texture_view"
+    app:use_controller="true"
+    app:show_buffering="when_playing"
+    app:controller_autoshow="true"
+    app:show_shuffle_button="false"
+    app:show_subtitle_button="false" />

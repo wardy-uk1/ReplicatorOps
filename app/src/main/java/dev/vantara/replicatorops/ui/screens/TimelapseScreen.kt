@@ -3,8 +3,6 @@ package dev.vantara.replicatorops.ui.screens
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import android.net.Uri
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -139,6 +137,37 @@ private fun ReelTile(f: TimelapseFile, vm: AppViewModel, onClick: () -> Unit) {
     }
 }
 
+/** ExoPlayer for a timelapse on the printer, sending the API key if there is one. */
+private fun reelPlayer(context: android.content.Context, url: String, key: String): androidx.media3.exoplayer.ExoPlayer {
+    val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+        .setAllowCrossProtocolRedirects(true)
+        .apply { if (key.isNotEmpty()) setDefaultRequestProperties(mapOf("X-Api-Key" to key)) }
+    val source = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context).setDataSourceFactory(http)
+    return androidx.media3.exoplayer.ExoPlayer.Builder(context).setMediaSourceFactory(source).build().apply {
+        setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
+        repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+        playWhenReady = true
+        prepare()
+    }
+}
+
+/** The player with its controls (play/pause, seek bar, full screen). */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun ReelView(player: androidx.media3.common.Player?, onFullScreen: () -> Unit) {
+    AndroidView(
+        factory = { ctx ->
+            (android.view.LayoutInflater.from(ctx).inflate(dev.vantara.replicatorops.R.layout.reel_player, null) as androidx.media3.ui.PlayerView)
+        },
+        update = { v ->
+            v.player = player
+            v.setFullscreenButtonClickListener { onFullScreen() }
+            if (player != null) v.showController()
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
 @Composable
 private fun ReelDialog(vm: AppViewModel, f: TimelapseFile, onDismiss: () -> Unit) {
     val s = LocalLcars.current
@@ -158,23 +187,32 @@ private fun ReelDialog(vm: AppViewModel, f: TimelapseFile, onDismiss: () -> Unit
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (url != null) {
-                    var view by remember { mutableStateOf<VideoView?>(null) }
-                    AndroidView(
-                        factory = { ctx ->
-                            VideoView(ctx).apply {
-                                val controls = MediaController(ctx)
-                                controls.setAnchorView(this)
-                                setMediaController(controls)
-                                val headers = if (key.isNotEmpty()) mapOf("X-Api-Key" to key) else emptyMap()
-                                setVideoURI(Uri.parse(url), headers)
-                                setOnPreparedListener { mp -> mp.isLooping = true; start() }
-                                setOnErrorListener { _, _, _ -> true }
-                                view = this
+                    val player = remember(url) { reelPlayer(context, url, key) }
+                    var error by remember(url) { mutableStateOf<String?>(null) }
+                    var full by remember { mutableStateOf(false) }
+                    DisposableEffect(player) {
+                        val listener = object : androidx.media3.common.Player.Listener {
+                            override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
+                                error = "Can't play this video (${e.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')})"
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                    )
-                    DisposableEffect(Unit) { onDispose { view?.stopPlayback() } }
+                        }
+                        player.addListener(listener)
+                        onDispose { player.removeListener(listener); player.release() }
+                    }
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
+                        ReelView(player.takeIf { !full }) { full = true }
+                        error?.let { LcarsLabel(it, color = s.alert, size = 13.sp, maxLines = 3) }
+                    }
+                    if (full) {
+                        androidx.compose.ui.window.Dialog(
+                            onDismissRequest = { full = false },
+                            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+                        ) {
+                            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                                ReelView(player) { full = false }
+                            }
+                        }
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 LcarsLabel(

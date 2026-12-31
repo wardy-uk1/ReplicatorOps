@@ -25,8 +25,8 @@ android {
         applicationId = "dev.vantara.replicatorops"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2234
-        versionName = "2.2.0-beta.34"
+        versionCode = 2235
+        versionName = "2.2.0-beta.35"
     }
 
     // Two editions: the normal app, and a Beta that installs alongside it with the
@@ -112,6 +112,9 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     // Holo Viewer: serves OpenCascade (WebAssembly) to a hidden WebView for STEP/IGES.
     implementation("androidx.webkit:webkit:1.12.1")
+    // Timelapse player
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
     // Beta slicer: Kiri:Moto runs in a WebView served from the app's assets.
 
     testImplementation("junit:junit:4.13.2")
