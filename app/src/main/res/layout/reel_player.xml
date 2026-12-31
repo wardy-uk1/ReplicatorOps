@@ -8,6 +8,5 @@
     app:surface_type="texture_view"
     app:use_controller="true"
     app:show_buffering="when_playing"
-    app:controller_autoshow="true"
     app:show_shuffle_button="false"
     app:show_subtitle_button="false" />
