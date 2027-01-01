@@ -185,7 +185,7 @@ private fun SlotDialog(
                 ColourPicker(color) { _, argb -> color = argb; spoolId = null }
                 Spacer(Modifier.height(10.dp))
                 LcarsLabel(
-                    "Colour is sent to the printer. Type is kept on this phone, as the printer only stores QIDI filament codes.",
+                    "Colour is sent to the printer. Type is kept on this device, as the printer only stores QIDI filament codes.",
                     color = s.hint, size = 12.sp, maxLines = 3,
                 )
             }

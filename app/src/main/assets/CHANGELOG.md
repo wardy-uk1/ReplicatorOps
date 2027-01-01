@@ -4,6 +4,11 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.6.3
+- Timelapse: videos now play with proper controls (play/pause, seek bar and a full-screen button). If a video can't be played, it says why instead of staying blank
+- The app says "device" instead of "phone" everywhere, as it also runs on tablets (the Holo Viewer's button is now "Device")
+- Holo Viewer and Slicer: long file names on the loading screen wrap inside the view instead of running off both sides
+
 ## 2.6.2 · Stardate 202630.12
 - Status: the fan row now shows the Hotend fan (and the board fan, if the printer has one). The duplicate fan that always read 0% is gone, and extra fans go onto a second row instead of being left out
 - The part fan is now called the Cooling fan (Status, Control and the Slicer): it cools the plastic as it's printed

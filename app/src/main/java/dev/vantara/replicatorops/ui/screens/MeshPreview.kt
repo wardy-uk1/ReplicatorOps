@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -113,10 +114,15 @@ internal fun Viewscreen(text: String, busy: Boolean, modifier: Modifier) {
         animationSpec = infiniteRepeatable(tween(if (busy) 700 else 1400, easing = { f -> if (f < 0.6f) 0f else 1f }), RepeatMode.Restart),
         label = "blink",
     )
-    Row(modifier.alpha(blink), verticalAlignment = Alignment.CenterVertically) {
+    // Kept inside the view with a margin; long text (file names) wraps onto up to three lines.
+    Row(modifier.then(Modifier.padding(horizontal = 16.dp)).alpha(blink), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(10.dp).height(28.dp).clip(RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)).background(colour))
         Spacer(Modifier.width(10.dp))
-        LcarsLabel(text, color = colour, size = 22.sp, bold = true)
+        LcarsLabel(
+            text, color = colour, size = 22.sp, bold = true, maxLines = 3,
+            align = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         Spacer(Modifier.width(10.dp))
         Box(Modifier.width(10.dp).height(28.dp).clip(RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)).background(colour))
     }

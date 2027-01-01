@@ -120,7 +120,7 @@ fun ConfigScreen(vm: AppViewModel) {
             LcarsLabel("Scanning local network… ${sweep.found.size} found", color = s.accent2, size = 13.sp)
         } else if (sweep.ran && sweep.found.isEmpty()) {
             LcarsLabel(
-                "No printers detected. Check the phone is on the same Wi-Fi as the printer, or type the address below.",
+                "No printers detected. Check the device is on the same Wi-Fi as the printer, or type the address below.",
                 color = s.alert, size = 13.sp, maxLines = 3,
             )
         }
@@ -328,7 +328,7 @@ private fun ComputerVoiceSection(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.loadVoices() }
     LcarsSectionHeader("Computer voice", color = s.nav[1])
     LcarsLabel("How the computer speaks replies to voice and typed commands.", color = s.hint, size = 12.sp, maxLines = 2)
-    val current = voices.firstOrNull { it.name == v.name }?.label ?: "Phone's default (British English)"
+    val current = voices.firstOrNull { it.name == v.name }?.label ?: "Device's default (British English)"
     LcarsReadout("Voice", current)
     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         LcarsButton("Choose voice", color = s.nav[1], height = 34.dp) { picking = true }
@@ -363,7 +363,7 @@ private fun ComputerVoiceSection(vm: AppViewModel) {
                         color = s.hint, size = 13.sp, maxLines = 4)
                     LcarsLabel("Tap to hear and choose. Download more voices in Android Settings → Text-to-speech.", color = s.hint, size = 12.sp, maxLines = 3)
                     Spacer(Modifier.height(6.dp))
-                    LcarsChip("Phone's default", selected = v.name == null) { vm.setVoice(null); vm.previewVoice() }
+                    LcarsChip("Device's default", selected = v.name == null) { vm.setVoice(null); vm.previewVoice() }
                     voices.forEach { o ->
                         Spacer(Modifier.height(6.dp))
                         LcarsChip(o.label, selected = v.name == o.name) { vm.setVoice(o.name); vm.previewVoice() }

@@ -264,7 +264,7 @@ private fun Q2C_START(firstLayer: Double, maxFlow: Double, temp: Int, bedTemp: I
         "M400",
     )
     return listOf(
-        "; Sliced on the phone by Replicator Ops (CuraEngine) for QIDI Q2C",
+        "; Sliced on the device by Replicator Ops (CuraEngine) for QIDI Q2C",
         "PRINT_START BED=$bedTemp HOTEND=$temp EXTRUDER=0",
         TOTAL_LAYER_MARKER,
     ) + listOfNotNull(pa?.let { "SET_PRESSURE_ADVANCE ADVANCE=%.4f".format(java.util.Locale.ROOT, it) }) + listOf(
