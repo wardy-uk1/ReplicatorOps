@@ -4,7 +4,7 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
-## 2.6.3
+## 2.6.3 · Stardate 202701.01
 - Timelapse: videos now play with proper controls (play/pause, seek bar and a full-screen button). If a video can't be played, it says why instead of staying blank
 - The app says "device" instead of "phone" everywhere, as it also runs on tablets (the Holo Viewer's button is now "Device")
 - Holo Viewer and Slicer: long file names on the loading screen wrap inside the view instead of running off both sides
