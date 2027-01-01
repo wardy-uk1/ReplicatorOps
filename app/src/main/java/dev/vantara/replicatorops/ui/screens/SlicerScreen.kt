@@ -156,7 +156,7 @@ private fun Body(vm: AppViewModel, state: SliceState, model: Pair<ModelFile, Pla
     when (state) {
         SliceState.Starting -> LcarsLabel("Starting the slicer…", color = s.accent2, size = 14.sp)
         SliceState.Empty -> LcarsLabel(
-            "Load an STL or 3MF (MakerWorld, Printables…), or share one to Replicator Ops. It's sliced here on the phone for your Q2C.",
+            "Load an STL or 3MF (MakerWorld, Printables…), or share one to Replicator Ops. It's sliced here on the device for your Q2C.",
             color = s.hint, size = 13.sp, maxLines = 4,
         )
         is SliceState.Loading -> LcarsLabel("Loading ${state.name}…", color = s.accent2, size = 14.sp)
@@ -562,7 +562,7 @@ private fun PresetsRow(vm: AppViewModel, plate: Plate, settings: SliceSettings, 
     removing?.let { pr ->
         dev.vantara.replicatorops.ui.lcars.LcarsConfirm(
             title = "Remove \"${pr.name}\"?",
-            text = "Deletes this preset from the phone.",
+            text = "Deletes this preset from the device.",
             confirmLabel = "Remove",
             color = s.alert,
             onConfirm = { vm.deletePreset(pr); removing = null },

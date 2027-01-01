@@ -112,7 +112,7 @@ fun RedAlertSection(vm: AppViewModel) {
                     LcarsChip(e.label, selected = sens == e.name) { sens = e.name; vm.prefs.failureSensitivity = e.name }
                 }
             }
-            LcarsLabel("Checked on the phone, no internet. Low gives fewer false alarms, High notices sooner. Needs good lighting.",
+            LcarsLabel("Checked on the device, no internet. Low gives fewer false alarms, High notices sooner. Needs good lighting.",
                 color = s.hint, size = 11.sp, maxLines = 3)
         }
         Spacer(Modifier.height(8.dp))
@@ -133,7 +133,7 @@ fun RedAlertSection(vm: AppViewModel) {
         LcarsReadout("Battery", if (unrestricted) "Unrestricted" else "Optimised", valueColor = if (unrestricted) s.accent else s.nav[0])
         if (!unrestricted) {
             LcarsLabel(
-                "Some phones (Xiaomi, Samsung) stop background links. Set battery to unrestricted so Red Alert stays on watch.",
+                "Some devices (Xiaomi, Samsung) stop background links. Set battery to unrestricted so Red Alert stays on watch.",
                 color = s.hint, size = 13.sp, maxLines = 4,
             )
             Spacer(Modifier.height(6.dp))

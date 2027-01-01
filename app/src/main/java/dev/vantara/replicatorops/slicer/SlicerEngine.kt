@@ -84,7 +84,7 @@ class SlicerEngine(context: Context) {
 
     private fun run(model: ModelFile, plate: Plate, settings: SliceSettings): SliceState {
         val bin = binary
-        if (!bin.exists()) error("The slicing engine isn't available on this phone (it needs a 64-bit ARM phone).")
+        if (!bin.exists()) error("The slicing engine isn't available on this device (it needs a 64-bit ARM device).")
         work.listFiles()?.forEach { if (it.name.endsWith(".gcode") || it.name.endsWith(".png")) it.delete() }
 
         // Filaments the objects use. CuraEngine numbers them 0, 1, …; the file keeps the 3MF's tool numbers.

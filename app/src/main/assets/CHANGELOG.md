@@ -4,6 +4,9 @@ Each entry is shown once in the app after updating, and becomes the GitHub relea
 Add a new entry as `## <version>` followed by `- ` bullet lines. The stardate (release date, yyyyDD.MM)
 is stamped automatically when GitHub publishes the release.
 
+## 2.2.0-beta.37
+- The app now says "device" instead of "phone" everywhere (Slicer, Config, Filaments, Red Alert), as it also runs on tablets
+
 ## 2.2.0-beta.36
 - Holo Viewer: the "Phone" button is now called "Device", since it opens files from whatever device you're using
 
