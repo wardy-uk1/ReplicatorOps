@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 
 /**
  * Holo Viewer: look at STL, 3MF, OBJ, STEP/IGES and G-code files in their colours, from the
- * phone or the printer. Drag to turn, two fingers to move and zoom, double-tap to reset.
+ * device or the printer. Drag to turn, two fingers to move and zoom, double-tap to reset.
  * Parts and filaments can be hidden; meshes can go on to the Slicer.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -87,7 +87,7 @@ fun HoloScreen(vm: AppViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LcarsLabel(model?.name ?: "Holo Viewer", color = s.accent, size = 18.sp, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(6.dp))
-            LcarsButton("Phone", color = s.accent, height = 36.dp) { picker.launch(arrayOf("*/*")) }
+            LcarsButton("Device", color = s.accent, height = 36.dp) { picker.launch(arrayOf("*/*")) }
             Spacer(Modifier.width(6.dp))
             LcarsButton("Printer", color = s.nav[1], height = 36.dp) { vm.refreshFiles(); choosingPrinterFile = true }
         }
